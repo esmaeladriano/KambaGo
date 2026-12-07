@@ -90,11 +90,13 @@ manual, configuração remota nem quaisquer dados de produção. Os itens 6, 8�
 13, 16, 24–25 e 27–29 permanecem por resolver ou validar; os principais fluxos
 de pedidos, ciclo de viagem, pagamentos e notificações foram ligados à app.
 
-## Validação mobile e dependências
+## Validação mobile e dependências anterior à fase 021
 
 Após a actualização transitiva do lockfile e o endurecimento do fluxo de
-recuperação, `npm run lint`, `npm test` (37/37), `npm run build:android` e
-pgTAP local (16 ficheiros, 80 testes) passaram. O
+recuperação, a execução anterior à migration 021 registou `npm run lint`,
+`npm test` (37/37), `npm run build:android` e pgTAP local (16 ficheiros,
+80 testes) como aprovados. Estes resultados são históricos; a revalidação
+actual consta da secção seguinte. O
 `npm audit --omit=dev` reporta três ocorrências moderadas relacionadas com duas
 advisories de `minimatch` através de `@expo/fingerprint`; o caminho de correcção
 automático disponível rebaixa Expo para 52.0.49, incompatível com o SDK 58
@@ -107,8 +109,8 @@ nenhuma alteração foi aplicada remotamente.
 A migration 021 foi aplicada apenas à stack Supabase local. A última alteração
 de `sync_profile_auth_identity` foi sincronizada por `CREATE OR REPLACE
 FUNCTION` localmente, sem reset nem alteração do histórico de migrations. A
-suite pgTAP passou: 17 ficheiros, 110 testes. Foram também executados os testes
-da app (38/38).
+suite pgTAP passou: 17 ficheiros, 110 testes. Os testes da app passaram (40/40),
+`npm run lint` passou e `CI=1 npm run build:android` exportou o bundle Android.
 
 Estado revisto dos achados desta fase: o #6 bloqueia eliminação de contas com
 histórico, mas não implementa anonimização nem um processo de suporte; #8 e #10
@@ -118,12 +120,8 @@ origem jurídica do consentimento; #11 separa rejeição de suspensão e impede
 aprovação/reactivação indevida. A aprovação manual de telefone está ligada ao
 painel admin.
 
-`npm run lint` e a invocação directa de `tsc --noEmit` foram terminados com
-SIGTERM sem diagnóstico; não se considera o type-check aprovado. O export
-Android terminou sem erro reportado, mas não gerou ficheiros em `dist/android`
-e o log pára no início da compilação Hermes; por isso também não se considera
-aprovado. `npm audit --omit=dev` continua a falhar por três ocorrências
-moderadas de duas advisories transitivas de `minimatch`; não foi aplicado o
-downgrade incompatível proposto pelo npm. Expo Doctor, concorrência real,
-fluxos manuais e deep links permanecem **NÃO EXECUTADO**. Nenhum teste foi
-executado contra produção e nenhuma configuração remota foi consultada.
+`npm audit --omit=dev` continua a falhar por três ocorrências moderadas de duas
+advisories transitivas de `minimatch`; não foi aplicado o downgrade
+incompatível proposto pelo npm. Expo Doctor, concorrência real, fluxos manuais
+e deep links permanecem **NÃO EXECUTADO**. Nenhum teste foi executado contra
+produção e nenhuma configuração remota foi consultada.
