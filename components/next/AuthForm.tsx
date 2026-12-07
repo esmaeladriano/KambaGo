@@ -70,6 +70,11 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
         });
         if (!values.success) throw new Error(values.error.issues[0]?.message ?? 'Verifica os dados.');
         const result = await loginUser(values.data);
+        if (result.requiresEmailVerification) {
+          setPendingVerificationEmail(values.data.email);
+          router.push(`/verify-email?email=${encodeURIComponent(values.data.email)}`);
+          return;
+        }
         if (!result.ok || !result.data) throw new Error(result.message);
         setProfile(result.data);
         router.replace(dashboardPath(result.data));

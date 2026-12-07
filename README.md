@@ -68,7 +68,7 @@ npm run build         # Build de produção Next.js
 npm start             # Servidor Next.js de produção
 ```
 
-Para instalar a PWA, abre o site em HTTPS (ou `localhost`) num navegador compatível e escolhe **Instalar aplicação**. A página offline é apresentada quando não há ligação; os pedidos de autenticação e dados necessitam de rede.
+Para instalar a PWA, abre o site em HTTPS (ou `localhost`) num navegador compatível e escolhe **Instalar aplicação**; no iOS, usa **Partilhar → Adicionar ao ecrã principal**. A página offline é apresentada quando não há ligação; os pedidos de autenticação e dados necessitam de rede.
 
 ### Estimativa de Custos de Mapas por Viagem (Referência)
 - **Autocompletar**: debounce de `500 ms` e mínimo de `3` caracteres (`TECHNICAL_CONFIG`).
