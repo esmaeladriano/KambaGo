@@ -2,23 +2,31 @@
 
 ## Estado desta ronda
 
-Este relatório será actualizado com resultados das execuções efectivamente
-realizadas. Até essa execução, não reutilizar os resultados históricos abaixo
-como prova de que o estado actual passou.
+Os resultados abaixo foram executados nesta ronda. Os testes Supabase usaram
+apenas a stack local; nenhuma migration foi aplicada remotamente.
 
 | Verificação | Estado actual |
 |---|---|
-| TypeScript / `npm run lint` | **NÃO EXECUTADO** nesta fase |
-| Testes da app / `npm test` | **NÃO EXECUTADO** nesta fase |
+| TypeScript / `npm run lint` | **PASSOU** — `tsc --noEmit` |
+| Testes da app / `npm test` | **PASSOU** — 32/32 |
 | Expo Doctor / verificação de dependências | **NÃO EXECUTADO** nesta fase |
 | Export Android | **NÃO EXECUTADO** nesta fase |
-| pgTAP / Supabase local | **NÃO EXECUTADO** nesta fase |
+| Aplicação local das migrations 019–020 | **PASSOU** — Supabase CLI 3.5.0 |
+| pgTAP / Supabase local | **PASSOU** — 16 ficheiros, 79 testes |
 | Teste real de concorrência | **NÃO EXECUTADO** nesta fase |
 | Deep links e fluxo manual Android/Expo Go | **NÃO EXECUTADO** |
 
-Na auditoria, Docker daemon estava disponível, mas `supabase`, `psql` e
-`pg_prove` não foram encontrados no `PATH`. Não foi iniciado Supabase local e
-nenhuma base remota foi consultada.
+Comandos executados:
+
+- `npm run lint`
+- `npm test`
+- `npx --yes supabase@latest migration up --local`
+- `npx --yes supabase@latest test db`
+
+O Supabase local arrancou e aplicou migrations 001–018; migrations 019–020
+foram depois aplicadas com destino explicitamente local. A suite pgTAP passou
+após adaptar fixtures antigos ao contrato versionado de tarifas e ao campo
+obrigatório `departure_at`. Nenhuma URL, chave ou credencial foi registada.
 
 ## Resultados históricos (não reexecutados)
 

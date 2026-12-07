@@ -76,3 +76,17 @@ As prioridades são: **P0** bloqueador de segurança/financeiro, **P1** fluxo ce
   e corrigir junto da alteração directamente relacionada ao fluxo de links.
 - Esta auditoria regista evidência e plano. Não afirma que os achados estejam
   corrigidos nem que testes locais tenham passado.
+
+## Actualização após migrations 018–020
+
+As migrations 018–020 foram aplicadas apenas na stack Supabase local. A 018
+implementa preço imutável por lugar, lugares publicados, protecção do histórico
+de pagamentos e ganhos `bigint`; a 019 acrescenta partida, versionamento de
+tarifas, reservas canceláveis, ciclo de embarque/ausência, descoberta por
+corredor e expiração; a 020 substitui políticas RLS mutuamente recursivas por
+helpers `SECURITY DEFINER` limitados à identidade autenticada. Os testes
+pgTAP foram adaptados ao contrato actual e passaram: 16 ficheiros, 79 testes.
+
+Esta execução não validou concorrência real, export mobile, deep links, fluxo
+manual, configuração remota nem quaisquer dados de produção. Os itens 6, 8–11,
+13, 15–16, 24–29 e a integração dos ecrãs permanecem por resolver ou validar.

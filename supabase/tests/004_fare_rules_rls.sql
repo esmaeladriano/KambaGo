@@ -45,9 +45,9 @@ begin
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   set local role authenticated;
 
-  insert into public.fare_rules (route_id, min_fare_kz, max_fare_kz)
-  values (v_route_id, 1000, 12000)
-  on conflict (route_id) do update set min_fare_kz = 1000, max_fare_kz = 12000;
+  perform public.create_fare_rule_version(
+    v_route_id, 1000, 12000, now() + interval '1 day'
+  );
 
   reset role;
 

@@ -37,12 +37,15 @@ begin
       role = excluded.role;
 
   -- Viagens de teste (dono = motorista suspenso, exceto a do motorista ativo).
-  insert into public.trips (id, driver_id, status, origin_name, destination_name, total_estimated_kz, available_seats)
+  insert into public.trips (
+    id, driver_id, status, origin_name, destination_name, total_estimated_kz,
+    available_seats, departure_at
+  )
   values
-    (v_trip_start, v_suspended, 'aceite', 'Zango', 'Mutamba', 1000, 4),
-    (v_trip_complete, v_suspended, 'em_andamento', 'Zango', 'Mutamba', 1000, 4),
-    (v_trip_active, v_active, 'aceite', 'Zango', 'Mutamba', 1000, 4),
-    (v_trip_admin, v_suspended, 'aceite', 'Zango', 'Mutamba', 1000, 4)
+    (v_trip_start, v_suspended, 'aceite', 'Zango', 'Mutamba', 1000, 4, now() + interval '1 day'),
+    (v_trip_complete, v_suspended, 'em_andamento', 'Zango', 'Mutamba', 1000, 4, now() + interval '1 day'),
+    (v_trip_active, v_active, 'embarque', 'Zango', 'Mutamba', 1000, 4, now() + interval '1 day'),
+    (v_trip_admin, v_suspended, 'aceite', 'Zango', 'Mutamba', 1000, 4, now() + interval '1 day')
   on conflict (id) do nothing;
 
   -- 1. Motorista suspenso não consegue iniciar a viagem.

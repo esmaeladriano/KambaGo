@@ -40,10 +40,10 @@ begin
 
   insert into public.trips (
     id, driver_id, vehicle_id, status, origin_name, destination_name,
-    total_estimated_kz, available_seats
+    total_estimated_kz, available_seats, departure_at
   ) values (
     v_trip, v_driver, v_vehicle, 'solicitada', 'Zango', 'Mutamba',
-    3000, 4
+    3000, 4, now() + interval '1 day'
   )
   on conflict (id) do nothing;
 end;
@@ -162,7 +162,8 @@ update public.trips
 set status = 'em_andamento'
 where id = 'a0180000-0000-4000-8000-000000000020';
 update public.trip_passengers
-set boarded_at = now()
+set status = 'embarcado',
+    boarded_at = now()
 where trip_id = 'a0180000-0000-4000-8000-000000000020'
   and passenger_id in (
     'a0180000-0000-4000-8000-000000000002',
@@ -227,12 +228,12 @@ select ok(
 
 insert into public.trips (
   id, driver_id, vehicle_id, status, origin_name, destination_name,
-  total_estimated_kz, available_seats
+  total_estimated_kz, available_seats, departure_at
 ) values (
   'a0180000-0000-4000-8000-000000000021',
   'a0180000-0000-4000-8000-000000000001',
   'a0180000-0000-4000-8000-000000000010',
-  'solicitada', 'Zango', 'Mutamba', 3100, 4
+  'solicitada', 'Zango', 'Mutamba', 3100, 4, now() + interval '1 day'
 );
 update public.app_settings set value_json = '100'::jsonb
 where key = 'price_rounding_step_kz';

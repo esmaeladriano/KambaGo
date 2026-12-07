@@ -9,6 +9,13 @@ antes das fases de implementação. **Alvo v1** descreve as propostas D1–D6 ai
 aguardando confirmação do responsável. Uma proposta não é uma confirmação nem
 uma garantia de implementação.
 
+**Actualização local:** migrations 018–020 foram aplicadas e testadas apenas na
+stack Supabase local. A 018 fixa preço por lugar, capacidade publicada e
+integridade de pagamentos; a 019 acrescenta horário, versão de tarifa,
+transições, reservas canceláveis e controlo de ausência; a 020 elimina a
+recursão mútua das políticas RLS. A suite local actual passou, mas isto não
+representa aplicação ou validação em produção.
+
 ## 1. Papéis e contas
 
 | Papel/estado | Regra |
