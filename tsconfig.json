@@ -1,28 +1,37 @@
 {
-  "extends": "expo/tsconfig.base",
   "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
     "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
     "types": ["node"],
+    "plugins": [{ "name": "next" }],
     "paths": {
       "@/*": ["./*"]
     }
   },
   "include": [
+    "next-env.d.ts",
     "app/**/*.ts",
     "app/**/*.tsx",
-    "components/**/*.ts",
-    "components/**/*.tsx",
-    "constants/**/*.ts",
-    "locales/**/*.ts",
-    "services/**/*.ts",
-    "store/**/*.ts",
-    "types/**/*.ts",
-    "utils/**/*.ts"
+    "components/next/**/*.tsx",
+    "next.config.ts",
+    ".next/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",
+    "expo-legacy-app",
+    "components",
     "dist",
-    ".expo",
     "supabase/functions"
   ]
 }

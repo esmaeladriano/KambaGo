@@ -1,6 +1,7 @@
 node_modules/
 build/
 dist/
+.next/
 .expo/
 .playwright-cli/
 coverage/

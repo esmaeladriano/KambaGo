@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "KambaGo — Vamos juntos",
+  "short_name": "KambaGo",
+  "description": "Partilha o táxi em Luanda. Mais pessoas, menos custos.",
+  "lang": "pt-AO",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#e53935",
+  "icons": [
+    {
+      "src": "/icons/kambago-icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -43,7 +43,6 @@ function createWebOrMemoryStorage(): DeviceKeyValueStorage {
   };
 }
 
-// Em testes Node usa localStorage/memória;
-// no build nativo Android/iOS o Metro resolve automaticamente deviceStorage.native.ts.
+// In the browser, Supabase sessions use localStorage with an in-memory fallback.
 export const supabaseAuthStorage: DeviceKeyValueStorage = createWebOrMemoryStorage();
 export const preferencesStorage: DeviceKeyValueStorage = createWebOrMemoryStorage();

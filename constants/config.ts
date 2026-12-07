@@ -22,6 +22,18 @@ function readStaticExpoPublicValue(key: string): string | undefined {
     return undefined;
   }
   switch (key) {
+    case 'NEXT_PUBLIC_SUPABASE_URL':
+      return process.env.NEXT_PUBLIC_SUPABASE_URL;
+    case 'NEXT_PUBLIC_SUPABASE_ANON_KEY':
+      return process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    case 'NEXT_PUBLIC_MAPS_PROVIDER':
+      return process.env.NEXT_PUBLIC_MAPS_PROVIDER;
+    case 'NEXT_PUBLIC_MAPBOX_PUBLIC_TOKEN':
+      return process.env.NEXT_PUBLIC_MAPBOX_PUBLIC_TOKEN;
+    case 'NEXT_PUBLIC_GOOGLE_MAPS_API_KEY':
+      return process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+    case 'NEXT_PUBLIC_APP_ENV':
+      return process.env.NEXT_PUBLIC_APP_ENV;
     case 'EXPO_PUBLIC_SUPABASE_URL':
       return process.env.EXPO_PUBLIC_SUPABASE_URL;
     case 'EXPO_PUBLIC_SUPABASE_ANON_KEY':
@@ -62,24 +74,26 @@ function readEnvValue(keys: string[]): string {
 
 export function readAppConfig(): AppRuntimeConfig {
   const supabaseUrl = readEnvValue([
+    'NEXT_PUBLIC_SUPABASE_URL',
     'EXPO_PUBLIC_SUPABASE_URL',
     'REACT_APP_SUPABASE_URL',
   ]);
   const supabaseAnonKey = readEnvValue([
+    'NEXT_PUBLIC_SUPABASE_ANON_KEY',
     'EXPO_PUBLIC_SUPABASE_ANON_KEY',
     'REACT_APP_SUPABASE_KEY',
   ]);
-  const rawMapsProvider = readEnvValue(['EXPO_PUBLIC_MAPS_PROVIDER']);
+  const rawMapsProvider = readEnvValue(['NEXT_PUBLIC_MAPS_PROVIDER', 'EXPO_PUBLIC_MAPS_PROVIDER']);
   const mapsProvider: MapsProviderName = rawMapsProvider === 'mapbox' ? 'mapbox' : 'google';
 
   const mapsKey =
     mapsProvider === 'mapbox'
-      ? readEnvValue(['EXPO_PUBLIC_MAPBOX_PUBLIC_TOKEN'])
-      : readEnvValue(['EXPO_PUBLIC_GOOGLE_MAPS_API_KEY']);
+      ? readEnvValue(['NEXT_PUBLIC_MAPBOX_PUBLIC_TOKEN', 'EXPO_PUBLIC_MAPBOX_PUBLIC_TOKEN'])
+      : readEnvValue(['NEXT_PUBLIC_GOOGLE_MAPS_API_KEY', 'EXPO_PUBLIC_GOOGLE_MAPS_API_KEY']);
 
   const expoProjectId = readEnvValue(['EXPO_PUBLIC_EXPO_PROJECT_ID']);
 
-  const rawEnv = readEnvValue(['EXPO_PUBLIC_APP_ENV', 'NODE_ENV']);
+  const rawEnv = readEnvValue(['NEXT_PUBLIC_APP_ENV', 'EXPO_PUBLIC_APP_ENV', 'NODE_ENV']);
   const appEnv =
     rawEnv === 'production' || rawEnv === 'staging' ? rawEnv : 'development';
 
