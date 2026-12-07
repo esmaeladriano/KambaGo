@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { KAMBAGO_COLORS } from '../../constants/theme';
 import { ptAO } from '../../locales/pt-AO';
 import { getSupabaseClient } from '../../services/supabase/client';
+import { parsePasswordRecoveryLink } from '../../services/auth/passwordRecoveryLink';
 
 const resetPasswordSchema = z.object({
   password: z.string().min(8, ptAO.validation.passwordMin),
@@ -35,76 +36,67 @@ export default function ResetPasswordScreen() {
 
   useEffect(() => {
     let mounted = true;
-    const init = async () => {
-      if (!supabase) {
-        setFeedback('Supabase não configurado.');
+    if (!supabase) {
+      setFeedback('Supabase não configurado.');
+      return;
+    }
+
+    const processRecoveryUrl = async (rawUrl: string) => {
+      const link = parsePasswordRecoveryLink(rawUrl);
+      if (!link) {
+        if (mounted) setFeedback('Link inválido ou expirado.');
         return;
       }
-      const url = await Linking.getInitialURL();
-      if (url && url.includes('kambago://reset-password')) {
-        const fragment = url.split('#')[1] || '';
-        const params = new URLSearchParams(fragment);
-        const accessToken = params.get('access_token');
-        const refreshToken = params.get('refresh_token');
-        if (accessToken && refreshToken) {
-          const { error } = await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          });
-          if (!error) {
-            setHasRecoverySession(true);
-          } else {
-            setFeedback('Link inválido ou expirado.');
-          }
-        } else {
-          setFeedback('Link inválido ou expirado.');
-        }
-      } else {
-        const { data } = await supabase.auth.getSession();
-        if (data.session) {
+
+      if (link.code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(link.code);
+        if (error && mounted) setFeedback('Link inválido ou expirado.');
+        if (!error && link.type === 'recovery' && mounted) {
           setHasRecoverySession(true);
+          setFeedback(null);
+        }
+        return;
+      }
+
+      if (!link.accessToken || !link.refreshToken) {
+        if (mounted) setFeedback('Link inválido ou expirado.');
+        return;
+      }
+
+      const { error } = await supabase.auth.setSession({
+        access_token: link.accessToken,
+        refresh_token: link.refreshToken,
+      });
+      if (mounted) {
+        if (error) {
+          setFeedback('Link inválido ou expirado.');
+        } else {
+          setHasRecoverySession(true);
+          setFeedback(null);
         }
       }
     };
-    void init();
-    if (!supabase) return;
 
-    const { data: subData } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY' || (session && mounted)) {
-        setHasRecoverySession(!!session);
+    const { data: subData } = supabase.auth.onAuthStateChange((event) => {
+      if (mounted && event === 'PASSWORD_RECOVERY') {
+        setHasRecoverySession(true);
+        setFeedback(null);
       }
     });
+
+    const initialUrlSubscription = Linking.addEventListener('url', ({ url }) => {
+      void processRecoveryUrl(url);
+    });
+    void Linking.getInitialURL()
+      .then((url) => (url ? processRecoveryUrl(url) : undefined))
+      .catch(() => {
+        if (mounted) setFeedback('Não foi possível abrir o link de recuperação.');
+      });
+
     return () => {
       mounted = false;
       subData?.subscription?.unsubscribe();
-    };
-  }, [supabase]);
-
-  useEffect(() => {
-    if (!supabase) return;
-    const subscription = Linking.addEventListener('url', ({ url }) => {
-      void (async () => {
-        if (!url.includes('kambago://reset-password')) return;
-        const fragment = url.split('#')[1] || '';
-        const params = new URLSearchParams(fragment);
-        const accessToken = params.get('access_token');
-        const refreshToken = params.get('refresh_token');
-        if (accessToken && refreshToken) {
-          const { error } = await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          });
-          if (!error) {
-            setHasRecoverySession(true);
-            setFeedback(null);
-          } else {
-            setFeedback('Link inválido ou expirado.');
-          }
-        }
-      })();
-    });
-    return () => {
-      subscription.remove();
+      initialUrlSubscription.remove();
     };
   }, [supabase]);
 

@@ -46,7 +46,6 @@ export default function RootLayout() {
         <Stack.Screen name="(auth)/forgot-password" options={{ title: 'Recuperar palavra-passe' }} />
         <Stack.Screen name="(auth)/reset-password" options={{ title: 'Nova palavra-passe' }} />
         <Stack.Screen name="(auth)/verify-email" options={{ title: 'Confirmar e-mail' }} />
-        <Stack.Screen name="(auth)/reset-password" options={{ title: 'Nova palavra-passe' }} />
         <Stack.Screen name="(passenger)" options={{ headerShown: false }} />
         <Stack.Screen name="(driver)" options={{ headerShown: false }} />
         <Stack.Screen name="admin/index" options={{ title: 'Administração' }} />
