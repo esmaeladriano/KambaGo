@@ -206,6 +206,24 @@ export interface PaidEarnings {
   pendingCount: number;
 }
 
+export function parsePostgresBigint(value: unknown): number | null {
+  if (typeof value === 'number') {
+    return Number.isSafeInteger(value) ? value : null;
+  }
+  if (typeof value !== 'string' || !/^-?\d+$/.test(value)) {
+    return null;
+  }
+
+  const parsed = BigInt(value);
+  if (
+    parsed > BigInt(Number.MAX_SAFE_INTEGER) ||
+    parsed < BigInt(Number.MIN_SAFE_INTEGER)
+  ) {
+    return null;
+  }
+  return Number(parsed);
+}
+
 export async function fetchPaidEarnings(): Promise<{
   ok: boolean;
   earnings: PaidEarnings;
@@ -222,13 +240,36 @@ export async function fetchPaidEarnings(): Promise<{
     return { ok: false, earnings: { totalKz: 0, paymentsCount: 0, pendingCount: 0 }, message: error.message };
   }
 
-  const row = (data ?? [])[0] as { total_kz: number; payments_count: number; pending_count: number } | undefined;
+  const row = (data ?? [])[0] as {
+    total_kz: unknown;
+    payments_count: unknown;
+    pending_count: unknown;
+  } | undefined;
+  if (!row) {
+    return {
+      ok: false,
+      earnings: { totalKz: 0, paymentsCount: 0, pendingCount: 0 },
+      message: 'A resposta de ganhos está vazia.',
+    };
+  }
+
+  const totalKz = parsePostgresBigint(row.total_kz);
+  const paymentsCount = parsePostgresBigint(row.payments_count);
+  const pendingCount = parsePostgresBigint(row.pending_count);
+  if (totalKz === null || paymentsCount === null || pendingCount === null) {
+    return {
+      ok: false,
+      earnings: { totalKz: 0, paymentsCount: 0, pendingCount: 0 },
+      message: 'A resposta de ganhos contém valores inválidos ou fora do intervalo seguro.',
+    };
+  }
+
   return {
     ok: true,
     earnings: {
-      totalKz: row?.total_kz ?? 0,
-      paymentsCount: row?.payments_count ?? 0,
-      pendingCount: row?.pending_count ?? 0,
+      totalKz,
+      paymentsCount,
+      pendingCount,
     },
   };
 }
@@ -242,6 +283,7 @@ export interface TripRequestRow {
   destination_name: string | null;
   origin_name: string | null;
   estimated_fare_kz: number | null;
+  price_per_seat_kz: number;
   created_at: string;
 }
 
@@ -255,7 +297,7 @@ export async function fetchMyTripRequests(): Promise<{
   const { data, error } = await supabase
     .from('trip_requests')
     .select(
-      'id,trip_id,passenger_id,status,seats_requested,destination_name,origin_name,estimated_fare_kz,created_at'
+      'id,trip_id,passenger_id,status,seats_requested,destination_name,origin_name,estimated_fare_kz,price_per_seat_kz,created_at'
     )
     .order('created_at', { ascending: false });
   if (error) return { ok: false, requests: [], message: error.message };
