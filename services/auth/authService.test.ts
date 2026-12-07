@@ -51,6 +51,7 @@ function makeDbProfile(overrides: Partial<DbProfileRow> = {}): DbProfileRow {
 
 function makeMockSupabaseClient(options: {
   signUpError?: string;
+  signUpRejection?: Error;
   signUpIdentities?: Array<{ id: string }>;
   signInError?: string;
   signInWithOtpError?: string;
@@ -84,6 +85,9 @@ function makeMockSupabaseClient(options: {
       signUp: async (args: unknown) => {
         if (options.capturedCalls) {
           options.capturedCalls.signUpArgs = args;
+        }
+        if (options.signUpRejection) {
+          throw options.signUpRejection;
         }
         return {
           data: {
@@ -335,6 +339,24 @@ test('registerUserWithClient returns a clear SMTP configuration error', async ()
     result.message,
     'Não foi possível enviar o e-mail neste momento. Verifica a configuração de SMTP no Supabase e tenta novamente.'
   );
+});
+
+test('registerUserWithClient turns fetch failures into an actionable network message', async () => {
+  const result = await registerUserWithClient(
+    makeMockSupabaseClient({ signUpRejection: new TypeError('Failed to fetch') }),
+    {
+      fullName: 'Joana Mateus',
+      phone: '+244923111222',
+      email: 'joana@kambago.ao',
+      password: 'password123',
+      role: 'passenger',
+      acceptedLegalTerms: true,
+    }
+  );
+
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 'error');
+  assert.equal(result.message, ptAO.auth.feedback.registerNetworkError);
 });
 
 test('auth operations do not create sessions in development without Supabase env keys', async () => {

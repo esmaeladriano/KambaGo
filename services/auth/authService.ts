@@ -101,43 +101,57 @@ export async function registerUserWithClient(
     };
   }
 
-  const { data, error } = await supabase.auth.signUp({
-    email: normalizedEmail,
-    password: payload.password,
-    options: {
-      data: {
-        full_name: payload.fullName.trim(),
-        phone: normalizedPhone,
-        role: payload.role,
-        accepted_legal_terms: true,
+  try {
+    const { data, error } = await supabase.auth.signUp({
+      email: normalizedEmail,
+      password: payload.password,
+      options: {
+        data: {
+          full_name: payload.fullName.trim(),
+          phone: normalizedPhone,
+          role: payload.role,
+          accepted_legal_terms: true,
+        },
       },
-    },
-  });
+    });
 
-  if (error || !data.user) {
+    if (error || !data.user) {
+      return {
+        ok: false,
+        status: 'error',
+        message: mapAuthEmailSendError(error?.message),
+      };
+    }
+
+    // O Supabase devolve `identities: []` quando o e-mail já existe com proteção anti-enumeração ativa.
+    if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return {
+        ok: false,
+        status: 'error',
+        message: ptAO.auth.feedback.emailAlreadyRegistered,
+        requiresEmailVerification: true,
+      };
+    }
+
     return {
-      ok: false,
-      status: 'error',
-      message: mapAuthEmailSendError(error?.message),
+      ok: true,
+      status: 'success',
+      message: ptAO.auth.feedback.registerSuccess,
+      data: { userId: data.user.id },
     };
+  } catch (cause) {
+    if (
+      cause instanceof TypeError &&
+      /failed to fetch|fetch failed|network request failed/i.test(cause.message)
+    ) {
+      return {
+        ok: false,
+        status: 'error',
+        message: ptAO.auth.feedback.registerNetworkError,
+      };
+    }
+    throw cause;
   }
-
-  // O Supabase devolve `identities: []` quando o e-mail já existe com proteção anti-enumeração ativa.
-  if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-    return {
-      ok: false,
-      status: 'error',
-      message: ptAO.auth.feedback.emailAlreadyRegistered,
-      requiresEmailVerification: true,
-    };
-  }
-
-  return {
-    ok: true,
-    status: 'success',
-    message: ptAO.auth.feedback.registerSuccess,
-    data: { userId: data.user.id },
-  };
 }
 
 function isUnconfirmedEmailAuthError(message: string | undefined): boolean {

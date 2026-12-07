@@ -117,6 +117,8 @@ export const ptAO = {
         'O teu e-mail ainda não foi confirmado. Introduz o código de 6 dígitos enviado para o teu e-mail.',
       registerPendingConfig:
         'Formulário validado, mas o registo no servidor aguarda configuração do Supabase neste ambiente.',
+      registerNetworkError:
+        'Não foi possível contactar o servidor. Verifica a ligação e confirma que o projeto Supabase está ativo antes de tentares novamente.',
       registerSuccess:
         'Conta criada. Introduz o código enviado para o teu e-mail para confirmar o cadastro.',
       emailAlreadyRegistered:
