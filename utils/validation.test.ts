@@ -159,4 +159,5 @@ test('account state rules gate trips and driver approval properly after email ve
 test('Angolan formatting helpers format Kz and phone cleanly', () => {
   assert.equal(formatAngolanPhoneDisplay('+244923456789'), '+244 923 456 789');
   assert.ok(formatKz(1500).endsWith('Kz'));
+  assert.equal(formatKz(Number.NaN), '— Kz');
 });

@@ -1,4 +1,5 @@
 import { getSupabaseClient } from '../supabase/client';
+import { parsePostgresBigint } from '../trips/tripsService';
 
 export interface PendingDriver {
   id: string;
@@ -153,15 +154,39 @@ export async function fetchAdminStats(): Promise<{
     supabase.rpc('fetch_driver_earnings'),
   ]);
 
-  if (usersResult.error || driversResult.error || passengersResult.error || tripsResult.error || requestsResult.error) {
+  if (
+    usersResult.error ||
+    driversResult.error ||
+    passengersResult.error ||
+    tripsResult.error ||
+    requestsResult.error ||
+    earningsResult.error
+  ) {
     return {
       ok: false,
       stats: { totalUsers: 0, totalDrivers: 0, totalPassengers: 0, totalTrips: 0, totalRequests: 0, totalEarningsKz: 0 },
-      message: usersResult.error?.message ?? driversResult.error?.message ?? passengersResult.error?.message ?? tripsResult.error?.message ?? requestsResult.error?.message,
+      message: usersResult.error?.message
+        ?? driversResult.error?.message
+        ?? passengersResult.error?.message
+        ?? tripsResult.error?.message
+        ?? requestsResult.error?.message
+        ?? earningsResult.error?.message,
     };
   }
 
-  const earningsRow = (earningsResult.data ?? [])[0] as { total_kz: number } | undefined;
+  const earningsRow = (earningsResult.data ?? [])[0] as {
+    total_kz: unknown;
+  } | undefined;
+  const totalEarningsKz = parsePostgresBigint(earningsRow?.total_kz);
+  if (totalEarningsKz === null) {
+    return {
+      ok: false,
+      stats: { totalUsers: 0, totalDrivers: 0, totalPassengers: 0, totalTrips: 0, totalRequests: 0, totalEarningsKz: 0 },
+      message: earningsRow
+        ? 'A resposta de ganhos contém um valor inválido ou fora do intervalo seguro.'
+        : 'A resposta de ganhos está vazia.',
+    };
+  }
 
   return {
     ok: true,
@@ -171,7 +196,7 @@ export async function fetchAdminStats(): Promise<{
       totalPassengers: passengersResult.count ?? 0,
       totalTrips: tripsResult.count ?? 0,
       totalRequests: requestsResult.count ?? 0,
-      totalEarningsKz: earningsRow?.total_kz ?? 0,
+      totalEarningsKz,
     },
   };
 }

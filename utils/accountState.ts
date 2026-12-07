@@ -27,8 +27,10 @@ export function getAccountStatusCopy(status: AccountStatus) {
 }
 
 export function formatKz(amount: number): string {
-  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
-  return `${safe.toLocaleString('pt-PT')} ${ptAO.common.currencySymbol}`;
+  if (!Number.isSafeInteger(amount)) {
+    return `— ${ptAO.common.currencySymbol}`;
+  }
+  return `${amount.toLocaleString('pt-PT')} ${ptAO.common.currencySymbol}`;
 }
 
 export function formatAngolanPhoneDisplay(phone: string): string {

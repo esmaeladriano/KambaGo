@@ -9,9 +9,8 @@ O alvo é **Android** (Expo Go e APK). A versão **Web foi removida** do projeto
 
 - O alvo do produto é mobile (Android/Expo Go e APK). Não adicionar Web,
   Next.js, MapLibre ou react-map-gl.
-- O `package.json` observado ainda contém scripts `web`/`build:web` e
-  dependências directas `react-dom`/`react-native-web`; a configuração actual
-  diverge do âmbito mobile-only e deve ser removida sem introduzir substitutos.
+- `package.json` e `app.json` estão limitados a alvos mobile; não existem
+  scripts nem dependências directas de Web.
 - O mapa Android usa `components/PassengerMap.native.tsx` (react-native-maps);
   `components/PassengerMap.tsx` é o fallback neutro.
 
@@ -45,7 +44,7 @@ todos os usos em `app/` e `components/` foram migrados para as chaves novas.
 
 ## Base de dados
 
-Migrations incrementais 001–017 em `supabase/migrations/`. Não editar migrations
+Migrations incrementais 001–020 em `supabase/migrations/`. Não editar migrations
 existentes; novas alterações são aplicadas em ficheiros numerados posteriores.
 Operações sensíveis devem usar RPCs com `auth.uid()`, validação de actor e estado,
 `search_path` fixo, grants explícitos e RLS nas tabelas. Testes pgTAP vivem em

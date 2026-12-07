@@ -10,8 +10,13 @@ import {
 import { KAMBAGO_COLORS } from '../../constants/theme';
 import { useAuthStore } from '../../store/useAuthStore';
 import {
+  acceptTripRequest,
+  fetchDriverTrips,
+  fetchPaidEarnings,
   setDriverAvailability,
   fetchMyTripRequests,
+  formatLocalDateInput,
+  rejectTripRequest,
   type TripRequestRow,
 } from '../../services/trips/tripsService';
 import { formatKz } from '../../utils/accountState';
@@ -24,18 +29,21 @@ export default function DriverDashboardScreen() {
   const [requests, setRequests] = useState<TripRequestRow[]>([]);
   const [requestsLoading, setRequestsLoading] = useState(false);
 
-  const [tripsToday, setTripsToday] = useState(0);
-  const [tripsCompleted, setTripsCompleted] = useState(0);
-  const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
-  const [availableSeatsCount, setAvailableSeatsCount] = useState(0);
-  const [confirmedEarnings, setConfirmedEarnings] = useState(0);
+  const [tripsToday, setTripsToday] = useState<number | null>(null);
+  const [tripsCompleted, setTripsCompleted] = useState<number | null>(null);
+  const [pendingRequestsCount, setPendingRequestsCount] = useState<number | null>(null);
+  const [availableSeatsCount, setAvailableSeatsCount] = useState<number | null>(null);
+  const [confirmedEarnings, setConfirmedEarnings] = useState<number | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
+  const [requestActionId, setRequestActionId] = useState('');
 
   useEffect(() => {
     if (profile?.accountStatus === 'ativa') {
       setIsAvailable(profile.isAvailable ?? false);
+      void refreshDashboard();
     } else {
       setIsAvailable(false);
+      setStatsLoading(false);
     }
   }, [profile]);
 
@@ -51,30 +59,89 @@ export default function DriverDashboardScreen() {
     }
     setIsAvailable(available);
     setFeedback(available ? 'Disponibilidade ativada.' : 'Disponibilidade desativada.');
-    if (available) {
-      void loadRequests();
+    if (available) void refreshDashboard();
+  };
+
+  const refreshDashboard = async () => {
+    if (profile?.accountStatus !== 'ativa') return;
+    setStatsLoading(true);
+    setRequestsLoading(true);
+    const [requestResult, tripResult, earningsResult] = await Promise.all([
+      fetchMyTripRequests(),
+      fetchDriverTrips(),
+      fetchPaidEarnings(),
+    ]);
+    setRequestsLoading(false);
+    setStatsLoading(false);
+
+    if (requestResult.ok) {
+      const pending = requestResult.requests.filter((request) => request.status === 'pendente');
+      setRequests(pending);
+      setPendingRequestsCount(pending.length);
+    } else {
+      setRequests([]);
+      setPendingRequestsCount(null);
+      setFeedback(requestResult.message ?? 'Não foi possível carregar as solicitações.');
+    }
+
+    if (tripResult.ok) {
+      const today = formatLocalDateInput();
+      const now = Date.now();
+      setTripsToday(
+        tripResult.trips.filter(
+          (trip) => formatLocalDateInput(new Date(trip.departure_at)) === today
+        ).length
+      );
+      setTripsCompleted(
+        tripResult.trips.filter((trip) => trip.status === 'concluida').length
+      );
+      setAvailableSeatsCount(
+        tripResult.trips
+          .filter(
+            (trip) =>
+              ['solicitada', 'aceite'].includes(trip.status) &&
+              new Date(trip.departure_at).getTime() > now
+          )
+          .reduce((total, trip) => total + trip.available_seats, 0)
+      );
+    } else {
+      setTripsToday(null);
+      setTripsCompleted(null);
+      setAvailableSeatsCount(null);
+      setFeedback(tripResult.message ?? 'Não foi possível carregar as viagens.');
+    }
+
+    if (earningsResult.ok) {
+      setConfirmedEarnings(earningsResult.earnings.totalKz);
+    } else {
+      setConfirmedEarnings(null);
+      setFeedback(earningsResult.message ?? 'Não foi possível carregar os ganhos.');
     }
   };
 
-  const loadRequests = async () => {
-    setRequestsLoading(true);
-    const result = await fetchMyTripRequests();
-    setRequestsLoading(false);
-    if (result.ok) {
-      const pending = result.requests.filter((r) => r.status === 'pendente');
-      setRequests(result.requests);
-      setPendingRequestsCount(pending.length);
-    } else {
-      setFeedback(result.message ?? 'Não foi possível carregar as solicitações.');
-    }
+  const handleRequest = async (
+    request: TripRequestRow,
+    action: typeof acceptTripRequest
+  ) => {
+    setRequestActionId(request.id);
+    setFeedback('');
+    const result = await action(request.id);
+    setRequestActionId('');
+    setFeedback(result.message);
+    if (result.ok) await refreshDashboard();
   };
+
+  const displayStat = (value: number | null) =>
+    statsLoading ? '…' : value === null ? '—' : value;
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <View>
           <Text style={styles.greeting}>Motorista</Text>
-          <Text style={styles.name}>{profile?.fullName ?? 'Nome do motorista'}</Text>
+          {profile?.fullName ? (
+            <Text style={styles.name}>{profile.fullName}</Text>
+          ) : null}
         </View>
         <View style={[styles.status, isAvailable ? styles.statusOnline : null]}>
           <Text style={[styles.statusText, isAvailable ? styles.statusTextOnline : null]}>
@@ -93,6 +160,9 @@ export default function DriverDashboardScreen() {
       )}
 
       {feedback ? <Text style={styles.feedback}>{feedback}</Text> : null}
+      <Pressable onPress={() => void refreshDashboard()} disabled={statsLoading}>
+        <Text style={styles.refresh}>Actualizar dados</Text>
+      </Pressable>
 
       <View style={styles.availability}>
         <View>
@@ -114,24 +184,26 @@ export default function DriverDashboardScreen() {
 
       <View style={styles.summaryRow}>
         <View style={styles.summaryCard}>
-          <Text style={styles.summaryValue}>{tripsToday}</Text>
+          <Text style={styles.summaryValue}>{displayStat(tripsToday)}</Text>
           <Text style={styles.summaryLabel}>Viagens hoje</Text>
         </View>
         <View style={styles.summaryCard}>
-          <Text style={styles.summaryValue}>{tripsCompleted}</Text>
+          <Text style={styles.summaryValue}>{displayStat(tripsCompleted)}</Text>
           <Text style={styles.summaryLabel}>Viagens concluídas</Text>
         </View>
         <View style={styles.summaryCard}>
-          <Text style={styles.summaryValue}>{pendingRequestsCount}</Text>
+          <Text style={styles.summaryValue}>{displayStat(pendingRequestsCount)}</Text>
           <Text style={styles.summaryLabel}>Solicitações pendentes</Text>
         </View>
         <View style={styles.summaryCard}>
-          <Text style={styles.summaryValue}>{availableSeatsCount}</Text>
+          <Text style={styles.summaryValue}>{displayStat(availableSeatsCount)}</Text>
           <Text style={styles.summaryLabel}>Lugares disponíveis</Text>
         </View>
         <View style={styles.summaryCard}>
           <Text style={styles.summaryValue}>
-            {confirmedEarnings === null ? '—' : `${confirmedEarnings} Kz`}
+            {confirmedEarnings === null
+              ? statsLoading ? '…' : '—'
+              : formatKz(confirmedEarnings)}
           </Text>
           <Text style={styles.summaryLabel}>Ganhos confirmados</Text>
         </View>
@@ -150,26 +222,32 @@ export default function DriverDashboardScreen() {
         requests.map((request) => (
           <View key={request.id} style={styles.requestCard}>
             <View style={styles.requestInfo}>
-              <Text style={styles.requestPassenger}>
-                Passageiro ID: {request.passenger_id}
-              </Text>
+              <Text style={styles.requestPassenger}>Novo pedido de passageiro</Text>
               <Text style={styles.requestRoute}>
                 {request.origin_name ?? 'Origem'} →{' '}
                 {request.destination_name ?? 'Destino'}
               </Text>
               <Text style={styles.requestMeta}>
-                {request.seats_requested} lugar(es) ·
-                {request.status === 'pendente'
-                  ? formatKz(request.estimated_fare_kz ?? 0)
-                  : ''}
+                {request.seats_requested} lugar(es)
+                {request.estimated_fare_kz !== null
+                  ? ` · ${formatKz(request.estimated_fare_kz)}`
+                  : ' · Preço indisponível'}
               </Text>
             </View>
             {request.status === 'pendente' && (
               <View style={styles.requestActions}>
-                <Pressable style={styles.acceptButton} onPress={() => {}}>
+                <Pressable
+                  style={styles.acceptButton}
+                  disabled={requestActionId !== ''}
+                  onPress={() => void handleRequest(request, acceptTripRequest)}
+                >
                   <Text style={styles.buttonText}>Aceitar</Text>
                 </Pressable>
-                <Pressable style={styles.rejectButton} onPress={() => {}}>
+                <Pressable
+                  style={styles.rejectButton}
+                  disabled={requestActionId !== ''}
+                  onPress={() => void handleRequest(request, rejectTripRequest)}
+                >
                   <Text style={styles.buttonText}>Rejeitar</Text>
                 </Pressable>
               </View>
@@ -197,6 +275,7 @@ const styles = StyleSheet.create({
   pendingTitle: { color: KAMBAGO_COLORS.warning, fontWeight: '800' },
   pendingText: { color: KAMBAGO_COLORS.textSecondary, lineHeight: 20 },
   feedback: { color: KAMBAGO_COLORS.danger, lineHeight: 20 },
+  refresh: { color: KAMBAGO_COLORS.primaryDark, fontWeight: '700' },
   availability: { backgroundColor: '#FFFFFF', borderRadius: 16, borderWidth: 1, borderColor: KAMBAGO_COLORS.border, padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardTitle: { color: KAMBAGO_COLORS.textPrimary, fontWeight: '800', fontSize: 16 },
   cardText: { color: KAMBAGO_COLORS.textSecondary, marginTop: 4 },

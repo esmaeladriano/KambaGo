@@ -67,11 +67,9 @@ As prioridades são: **P0** bloqueador de segurança/financeiro, **P1** fluxo ce
 ## Observações de âmbito
 
 - A aplicação já tem Expo SDK 58 e dependências mobile (Expo Router, React
-  Native Maps, Location, SecureStore, Zustand, RHF e Zod). `package.json` ainda
-  contém scripts/dependências web (`web`, `build:web`, `react-dom`,
-  `react-native-web`), apesar do requisito mobile-only; a remoção requer
-  confirmação de uso e será tratada na fase de consolidação, sem adicionar
-  dependências.
+  Native Maps, Location, SecureStore, Zustand, RHF e Zod). Na auditoria inicial,
+  `package.json` também continha scripts/dependências Web; foram removidos na
+  integração mobile, sem dependências substitutas.
 - `app/_layout.tsx` regista duas vezes o mesmo ecrã `reset-password`; verificar
   e corrigir junto da alteração directamente relacionada ao fluxo de links.
 - Esta auditoria regista evidência e plano. Não afirma que os achados estejam
@@ -85,8 +83,9 @@ de pagamentos e ganhos `bigint`; a 019 acrescenta partida, versionamento de
 tarifas, reservas canceláveis, ciclo de embarque/ausência, descoberta por
 corredor e expiração; a 020 substitui políticas RLS mutuamente recursivas por
 helpers `SECURITY DEFINER` limitados à identidade autenticada. Os testes
-pgTAP foram adaptados ao contrato actual e passaram: 16 ficheiros, 79 testes.
+pgTAP foram adaptados ao contrato actual e passaram: 16 ficheiros, 80 testes.
 
 Esta execução não validou concorrência real, export mobile, deep links, fluxo
 manual, configuração remota nem quaisquer dados de produção. Os itens 6, 8–11,
-13, 15–16, 24–29 e a integração dos ecrãs permanecem por resolver ou validar.
+13, 16, 24–25 e 27–29 permanecem por resolver ou validar; os principais fluxos
+de pedidos, ciclo de viagem, pagamentos e notificações foram ligados à app.

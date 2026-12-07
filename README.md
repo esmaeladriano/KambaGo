@@ -33,8 +33,10 @@ Aplicação móvel de partilha de táxi em Luanda, Angola (corredor inicial conf
 - **Registo regulatório INTT e textos legais**: marcados como `"Pendente de confirmação"` / `"Rascunho a validar por advogado"`.
 - **Email Auth e SMTP no Supabase**: ativar **"Confirm email"** em *Authentication → Providers → Email*, configurar os templates **"Confirm signup"** e **"Magic link"** com `{{ .Token }}` para envio do código de 6 dígitos e ligar **SMTP próprio** para evitar o limite do e-mail de teste do Supabase.
 
-### Por fazer (etapas seguintes)
-- **Etapa 2 em diante**: pesquisa/correspondência de viagens, cálculo de preço partilhado, pagamentos, chat/notificações em tempo real e aprovação administrativa de motoristas no painel.
+### Estado dos fluxos
+- Passageiros pesquisam corredores activos por data, consultam o preço por lugar calculado pelo servidor, pedem/cancelam reservas e consultam notificações.
+- Motoristas publicam viagens com corredor e horário, gerem pedidos, fecham entradas, registam embarques/ausências, concluem viagens e confirmam pagamentos em dinheiro.
+- Push remoto, chat, matching por paragens e fluxos manuais de recuperação/deep link continuam fora da validação automática desta ronda.
 
 ---
 
@@ -61,34 +63,31 @@ npm ci
 npm run lint          # Verificação TypeScript (inclui app/ e módulos partilhados)
 npm test              # Testes unitários TypeScript (node:test via tsx)
 npm start             # Metro/Expo Go
-npm run web           # Abrir no navegador
 npm run build         # Exportação Android (expo export --platform android)
-npm run build:web     # Exportação web para dist/web
 ```
 
-Use o Expo Go no dispositivo Android para testar a aplicação principal, ou `npm run web` para a abrir no navegador. A interface web funciona sem mapas nativos; a localização do navegador e um fornecedor de mapas web ainda não estão integrados.
+Use o Expo Go num dispositivo Android para testar a aplicação móvel. O projecto está configurado apenas para Android e iOS; não existe alvo Web.
 
 ### Estimativa de Custos de Mapas por Viagem (Referência)
 - **Autocompletar**: debounce de `500 ms` e mínimo de `3` caracteres (`TECHNICAL_CONFIG`).
 - **Cálculo de rota**: `1` pedido por viagem criada, guardado em cache de rotas para reutilização no mesmo corredor.
 - **Atualização de posição do motorista**: intervalo fixo de `12 s` (`TECHNICAL_CONFIG.driverLocationIntervalMs`).
 
-### Aplicação móvel e navegador
+### Aplicação móvel
 
-- O projeto pode ser executado no Expo Go para Android e no navegador.
-- A aplicação web pode ser executada com `npm run web` e exportada com `npm run build:web`.
-- No navegador, os tokens de sessão usam `localStorage`; o e-mail pendente de verificação é guardado como preferência não sensível.
+- O projecto pode ser executado no Expo Go para Android e exportado para Android.
+- Os tokens de sessão usam armazenamento seguro nativo; o e-mail pendente de verificação é guardado como preferência não sensível.
 - Sem configuração Supabase, todas as operações de autenticação ficam bloqueadas com estado `configuracao_pendente`.
 - Não existe autenticação simulada ou código OTP de teste no cliente.
 
-### Migrations novas
+### Migrations
 
-- `009_accounts_and_profiles.sql`: controlo administrativo de contas e bootstrap do primeiro administrador.
-- `010_driver_vehicle_approval.sql`: aprovação e rejeição de motoristas e veículos.
-- `011_trip_lifecycle.sql`: criação e ciclo seguro de viagens.
-- `012_payments_storage.sql`: pagamentos em dinheiro e limites do bucket de avatars.
+- `001`–`017`: esquema histórico, sem alterações nesta ronda.
+- `018_shared_trip_business_rules.sql`: preço por lugar, capacidade publicada e integridade financeira.
+- `019_trip_lifecycle_and_reservations.sql`: partidas, tarifas versionadas, reservas e ciclo de viagem.
+- `020_trip_policy_recursion_fix.sql`: correcção de recursão RLS e privilégios de notificações.
 
-Não aplicar estas migrations automaticamente nem num Supabase remoto. Aplicar manualmente apenas no ambiente de desenvolvimento autorizado.
+As migrations 018–020 foram verificadas apenas em Supabase local nesta ronda. Não aplicar migrations em produção nem executar `db push`/`db reset` remoto.
 
 ### Primeiro administrador
 
@@ -105,7 +104,7 @@ Não aplicar estas migrations automaticamente nem num Supabase remoto. Aplicar m
 2. Em *Authentication → Email Templates*, configurar **"Confirm signup"** e **"Magic link"** com `{{ .Token }}` para o código de 6 dígitos.
 3. Em *Authentication → Email Templates*, configurar **"Reset password"** com o deep link `kambago://reset-password?token={{ .Token }}&type=recovery` para recuperação de palavra-passe por link.
 4. Configurar **SMTP próprio** no Supabase, para não depender do limite do e-mail de teste padrão.
-5. Aplicar as migrations `001` a `007` por ordem (`001_stage1_auth_profiles.sql` até `007_shared_mobility.sql`) e, apenas em desenvolvimento, `supabase/seed/001_dev_corridors.sql`.
+5. Em desenvolvimento local, aplicar as migrations `001` a `020` por ordem; usar dados de `supabase/seed/001_dev_corridors.sql` apenas no ambiente local.
 6. Criar o primeiro administrador via SQL Editor (`role = 'admin'` e `account_status = 'ativa'`).
 7. Configurar `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY` no `.env` local (nunca versionar `.env`) e no **EAS** antes de gerar builds.
 

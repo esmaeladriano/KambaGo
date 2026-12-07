@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,10 +11,13 @@ import * as Location from 'expo-location';
 import { KAMBAGO_COLORS } from '../../constants/theme';
 import { useAuthStore } from '../../store/useAuthStore';
 import {
+  fetchActiveRoutes,
   fetchAvailableTrips,
+  formatLocalDateInput,
+  getLocalDayRange,
   requestSharedTrip,
   type AvailableTrip,
-  type TripSearchParams,
+  type ActiveRoute,
 } from '../../services/trips/tripsService';
 import { getIntegrationReadiness } from '../../services/supabase/client';
 import PassengerMap, { type PassengerMapRegion } from '../../components/PassengerMap';
@@ -32,49 +34,71 @@ export default function PassengerHomeScreen() {
   const profile = useAuthStore((state) => state.profile);
   const readiness = getIntegrationReadiness();
   const [region, setRegion] = useState<PassengerMapRegion>(LUANDA_REGION);
-  const [origin, setOrigin] = useState('A minha localização');
-  const [destination, setDestination] = useState('');
+  const [hasCurrentLocation, setHasCurrentLocation] = useState(false);
+  const [routes, setRoutes] = useState<ActiveRoute[]>([]);
+  const [selectedRouteId, setSelectedRouteId] = useState('');
+  const [departureDate, setDepartureDate] = useState(formatLocalDateInput());
   const [trips, setTrips] = useState<AvailableTrip[]>([]);
   const [feedback, setFeedback] = useState('');
+  const [routesLoading, setRoutesLoading] = useState(true);
   const [loading, setLoading] = useState(false);
   const [seatsToRequest, setSeatsToRequest] = useState(1);
-  const swapLocations = () => {
-    setOrigin(destination || 'A minha localização');
-    setDestination(origin === 'A minha localização' ? '' : origin);
-  };
 
   useEffect(() => {
     void (async () => {
-      if (Platform.OS === 'web') return;
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== 'granted') return;
-      const location = await Location.getCurrentPositionAsync({});
-      setRegion({
-        latitude: location.coords.latitude,
-        longitude: location.coords.longitude,
-        latitudeDelta: 0.04,
-        longitudeDelta: 0.04,
-      });
+      setRoutesLoading(true);
+      const routesResult = await fetchActiveRoutes();
+      if (routesResult.ok) {
+        setRoutes(routesResult.routes);
+      } else {
+        setFeedback(routesResult.message ?? 'Não foi possível carregar os corredores.');
+      }
+      setRoutesLoading(false);
+
+      try {
+        const permission = await Location.requestForegroundPermissionsAsync();
+        if (permission.status !== 'granted') {
+          setFeedback('A localização não está autorizada; use o corredor para pesquisar.');
+          return;
+        }
+        const location = await Location.getCurrentPositionAsync({});
+        setRegion({
+          latitude: location.coords.latitude,
+          longitude: location.coords.longitude,
+          latitudeDelta: 0.04,
+          longitudeDelta: 0.04,
+        });
+        setHasCurrentLocation(true);
+      } catch (error) {
+        setFeedback(
+          error instanceof Error
+            ? `Não foi possível obter a localização: ${error.message}`
+            : 'Não foi possível obter a localização.'
+        );
+      }
     })();
   }, []);
 
   const searchTrips = async () => {
-    const searchParams: TripSearchParams = {};
-    if (origin.trim() && origin !== 'A minha localização') {
-      searchParams.origin = origin;
-    }
-    if (destination.trim()) {
-      searchParams.destination = destination;
+    const dayRange = getLocalDayRange(departureDate);
+    if (!selectedRouteId || !dayRange) {
+      setTrips([]);
+      setFeedback('Seleccione um corredor e indique uma data válida (AAAA-MM-DD).');
+      return;
     }
 
     setLoading(true);
-    const result = await fetchAvailableTrips(searchParams);
+    const result = await fetchAvailableTrips({
+      routeId: selectedRouteId,
+      departureFrom: dayRange.from,
+      departureTo: dayRange.to,
+    });
     setTrips(result.trips);
     setFeedback(
       result.ok
         ? result.trips.length
-          ? `${result.trips.length} viagem(ns) compatível(is) encontrada(s).`
-          : 'Nenhuma viagem compatível com a tua pesquisa.'
+          ? `${result.trips.length} viagem(ns) encontrada(s) para o corredor e data seleccionados.`
+          : 'Nenhuma viagem disponível para o corredor e data seleccionados.'
         : result.message ?? 'Não foi possível procurar viagens.'
     );
     setLoading(false);
@@ -85,11 +109,16 @@ export default function PassengerHomeScreen() {
       setFeedback(`Só existem ${trip.available_seats} lugar(es) disponível(is).`);
       return;
     }
-    const result = await requestSharedTrip(trip.id, destination, seatsToRequest);
+    const result = await requestSharedTrip(
+      trip.id,
+      trip.destination_name,
+      seatsToRequest
+    );
     setFeedback(result.message);
     if (result.ok) {
       setSeatsToRequest(1);
-      void searchTrips();
+      await searchTrips();
+      setFeedback(result.message);
     }
   };
 
@@ -104,7 +133,7 @@ export default function PassengerHomeScreen() {
 
       <View style={styles.map}>
         {readiness.mapsConfigured ? (
-          <PassengerMap region={region} showMarker={Boolean(profile)} />
+          <PassengerMap region={region} showMarker={hasCurrentLocation && Boolean(profile)} />
         ) : (
           <View style={styles.mapPending}>
             <Text style={styles.mapPendingText}>Mapas: configuração pendente. Configure uma chave para ativar o mapa.</Text>
@@ -113,30 +142,46 @@ export default function PassengerHomeScreen() {
       </View>
 
       <ScrollView style={styles.panel} contentContainerStyle={styles.panelContent}>
-        <View style={styles.locationCard}>
-          <View style={styles.locationDotOrigin} />
+        <View style={styles.searchCard}>
+          <Text style={styles.sectionLabel}>Corredor</Text>
+          {routesLoading ? (
+            <Text style={styles.feedback}>A carregar corredores...</Text>
+          ) : routes.length === 0 ? (
+            <Text style={styles.feedback}>Não existem corredores activos disponíveis.</Text>
+          ) : (
+            <View style={styles.routeList}>
+              {routes.map((route) => (
+                <Pressable
+                  key={route.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: selectedRouteId === route.id }}
+                  style={[
+                    styles.routeOption,
+                    selectedRouteId === route.id && styles.routeOptionSelected,
+                  ]}
+                  onPress={() => setSelectedRouteId(route.id)}
+                >
+                  <Text
+                    style={[
+                      styles.routeOptionText,
+                      selectedRouteId === route.id && styles.routeOptionTextSelected,
+                    ]}
+                  >
+                    {route.origin_name} → {route.destination_name}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+          <Text style={styles.sectionLabel}>Data da partida (AAAA-MM-DD)</Text>
           <TextInput
             style={styles.locationInput}
-            value={origin}
-            onChangeText={setOrigin}
-            placeholder="De onde vais sair?"
+            value={departureDate}
+            onChangeText={setDepartureDate}
+            placeholder="2026-12-31"
+            autoCapitalize="none"
+            keyboardType="numbers-and-punctuation"
           />
-          <View style={styles.locationDivider} />
-          <View style={styles.locationDotDestination} />
-          <TextInput
-            style={styles.locationInput}
-            value={destination}
-            onChangeText={setDestination}
-            placeholder="Para onde vais?"
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Trocar origem e destino"
-            style={styles.swapButton}
-            onPress={swapLocations}
-          >
-            <Text style={styles.swapText}>⇅</Text>
-          </Pressable>
         </View>
 
         <View style={styles.seatsRow}>
@@ -151,7 +196,8 @@ export default function PassengerHomeScreen() {
           <Text style={styles.seatsValue}>{seatsToRequest}</Text>
           <Pressable
             style={styles.seatsButton}
-            onPress={() => setSeatsToRequest((s) => s + 1)}
+            onPress={() => setSeatsToRequest((s) => Math.min(20, s + 1))}
+            disabled={seatsToRequest >= 20}
           >
             <Text style={styles.seatsButtonText}>+</Text>
           </Pressable>
@@ -160,7 +206,7 @@ export default function PassengerHomeScreen() {
         {feedback ? <Text style={styles.feedback}>{feedback}</Text> : null}
         <Pressable
           style={styles.button}
-          disabled={loading}
+          disabled={loading || routesLoading || !selectedRouteId}
           onPress={() => void searchTrips()}
         >
           <Text style={styles.buttonText}>
@@ -169,26 +215,26 @@ export default function PassengerHomeScreen() {
         </Pressable>
 
         {trips.map((trip) => {
-          const pricePerSeat =
-            trip.available_seats > 0
-              ? Math.ceil(trip.total_estimated_kz / trip.available_seats)
-              : 0;
           return (
             <View key={trip.id} style={styles.tripCard}>
               <View style={styles.tripHeader}>
                 <Text style={styles.tripTitle}>
                   {trip.origin_name} → {trip.destination_name}
                 </Text>
-                <Text style={styles.tripPrice}>{formatKz(pricePerSeat)} / lugar</Text>
+                <Text style={styles.tripPrice}>
+                  {formatKz(trip.price_per_seat_kz)} / lugar
+                </Text>
               </View>
               <Text style={styles.tripMeta}>
-                {trip.available_seats} lugar(es) disponível · Total até{' '}
-                {formatKz(trip.total_estimated_kz)}
+                Partida: {new Date(trip.departure_at).toLocaleString('pt-AO')}
+              </Text>
+              <Text style={styles.tripMeta}>
+                {trip.available_seats} lugar(es) disponível(is)
               </Text>
               {trip.driver_name && (
                 <Text style={styles.tripDriver}>
-                  Motorista: {trip.driver_name} · {trip.vehicle_brand ?? ''}
-                  {trip.vehicle_plate ? ` · ${trip.vehicle_plate}` : ''}
+                  Motorista: {trip.driver_name}
+                  {trip.vehicle_brand ? ` · ${trip.vehicle_brand}` : ''}
                 </Text>
               )}
               <View style={styles.tripActions}>
@@ -221,48 +267,29 @@ const styles = StyleSheet.create({
   mapPendingText: { color: KAMBAGO_COLORS.warning, textAlign: 'center', lineHeight: 20, fontWeight: '700' },
   panel: { flex: 1, backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -16 },
   panelContent: { padding: 20, gap: 10 },
-  locationCard: {
+  searchCard: {
     borderWidth: 1,
     borderColor: KAMBAGO_COLORS.border,
     borderRadius: 16,
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    padding: 14,
+    gap: 8,
   },
-  locationInput: { minHeight: 44, paddingLeft: 18, color: KAMBAGO_COLORS.textPrimary },
-  locationDivider: { height: 1, backgroundColor: KAMBAGO_COLORS.border, marginLeft: 18 },
-  locationDotOrigin: {
-    position: 'absolute',
-    left: 14,
-    top: 22,
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: KAMBAGO_COLORS.primary,
-  },
-  locationDotDestination: {
-    position: 'absolute',
-    left: 14,
-    top: 67,
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: KAMBAGO_COLORS.primary,
-  },
-  swapButton: {
-    position: 'absolute',
-    right: 10,
-    top: 49,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  sectionLabel: { color: KAMBAGO_COLORS.textPrimary, fontWeight: '700' },
+  routeList: { gap: 8 },
+  routeOption: {
     borderWidth: 1,
     borderColor: KAMBAGO_COLORS.border,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderRadius: 10,
+    padding: 11,
   },
-  swapText: { color: KAMBAGO_COLORS.primaryDark, fontWeight: '800' },
+  routeOptionSelected: {
+    borderColor: KAMBAGO_COLORS.primaryDark,
+    backgroundColor: KAMBAGO_COLORS.surfaceMuted,
+  },
+  routeOptionText: { color: KAMBAGO_COLORS.textSecondary, fontWeight: '600' },
+  routeOptionTextSelected: { color: KAMBAGO_COLORS.primaryDark },
+  locationInput: { minHeight: 44, paddingHorizontal: 12, color: KAMBAGO_COLORS.textPrimary },
   seatsRow: {
     flexDirection: 'row',
     alignItems: 'center',

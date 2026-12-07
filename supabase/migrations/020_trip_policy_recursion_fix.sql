@@ -85,3 +85,6 @@ using (
   or public.is_current_user_trip_driver(trip_id)
   or public.is_admin()
 );
+
+revoke update on public.notifications from public, anon, authenticated;
+grant update (is_read) on public.notifications to authenticated;

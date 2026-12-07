@@ -8,11 +8,11 @@ apenas a stack local; nenhuma migration foi aplicada remotamente.
 | Verificação | Estado actual |
 |---|---|
 | TypeScript / `npm run lint` | **PASSOU** — `tsc --noEmit` |
-| Testes da app / `npm test` | **PASSOU** — 32/32 |
+| Testes da app / `npm test` | **PASSOU** — 34/34 |
 | Expo Doctor / verificação de dependências | **NÃO EXECUTADO** nesta fase |
 | Export Android | **NÃO EXECUTADO** nesta fase |
 | Aplicação local das migrations 019–020 | **PASSOU** — Supabase CLI 3.5.0 |
-| pgTAP / Supabase local | **PASSOU** — 16 ficheiros, 79 testes |
+| pgTAP / Supabase local | **PASSOU** — 16 ficheiros, 80 testes |
 | Teste real de concorrência | **NÃO EXECUTADO** nesta fase |
 | Deep links e fluxo manual Android/Expo Go | **NÃO EXECUTADO** |
 

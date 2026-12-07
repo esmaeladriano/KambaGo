@@ -1,5 +1,6 @@
 import { readAppConfig } from '../../constants/config';
 import { ptAO } from '../../locales/pt-AO';
+import { getSupabaseClient } from '../supabase/client';
 
 export interface NotificationCapabilityState {
   enabled: boolean;
@@ -16,4 +17,54 @@ export function getNotificationCapabilityState(): NotificationCapabilityState {
       : ptAO.profile.pushNotifications.pendingLabel,
     token: null,
   };
+}
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  body: string;
+  type: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export async function fetchMyNotifications(): Promise<{
+  ok: boolean;
+  notifications: AppNotification[];
+  message?: string;
+}> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return { ok: false, notifications: [], message: 'Supabase não configurado.' };
+  }
+
+  const { data, error } = await supabase
+    .from('notifications')
+    .select('id,title,body,type,is_read,created_at')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) {
+    return { ok: false, notifications: [], message: error.message };
+  }
+  return { ok: true, notifications: (data ?? []) as AppNotification[] };
+}
+
+export async function markNotificationRead(
+  notificationId: string
+): Promise<{ ok: boolean; message?: string }> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return { ok: false, message: 'Supabase não configurado.' };
+  }
+
+  const { data, error } = await supabase
+    .from('notifications')
+    .update({ is_read: true })
+    .eq('id', notificationId)
+    .select('id');
+  if (error) return { ok: false, message: error.message };
+  if (!data?.length) {
+    return { ok: false, message: 'Notificação não encontrada ou sem permissão.' };
+  }
+  return { ok: true };
 }

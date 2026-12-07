@@ -233,10 +233,9 @@ troço é uma fase futura, sem PostGIS nesta ronda.
 ## 8. Base técnica e plataforma
 
 Aplicação mobile Expo SDK 58, Expo Router, TypeScript, React Native Maps,
-Expo Location, SecureStore, Supabase, Zustand, React Hook Form e Zod. O estado
-observado em `package.json` ainda inclui scripts e dependências web directas,
-em conflito com o âmbito mobile-only. A autenticação usa Supabase Auth; os
-serviços isolam RPCs e consultas com RLS. Não há servidor web/Next.js como alvo.
+Expo Location, SecureStore, Supabase, Zustand, React Hook Form e Zod. `app.json`
+e `package.json` não incluem alvo ou dependências directas de Web. A
+autenticação usa Supabase Auth; os serviços isolam RPCs e consultas com RLS.
 
 As migrations 001–017 são históricas e não devem ser editadas; correcções usam
 migrations incrementais novas. Nenhuma operação deve aplicar migrations a

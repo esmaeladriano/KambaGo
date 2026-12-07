@@ -1,6 +1,6 @@
 -- Testes SQL da migration 008
 begin;
-select plan(1);
+select plan(2);
 
 do $$
 begin
@@ -75,6 +75,13 @@ begin
 end $$;
 
 select pass('Migration 008: verificações de segurança concluídas');
+select ok(
+  has_column_privilege('authenticated', 'public.notifications', 'is_read', 'UPDATE')
+  and not has_column_privilege('authenticated', 'public.notifications', 'title', 'UPDATE')
+  and not has_column_privilege('authenticated', 'public.notifications', 'body', 'UPDATE')
+  and not has_column_privilege('authenticated', 'public.notifications', 'type', 'UPDATE'),
+  'Cliente pode actualizar apenas a flag is_read das notificações'
+);
 select * from finish();
 rollback;
 
