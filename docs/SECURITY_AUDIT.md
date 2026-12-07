@@ -1,31 +1,65 @@
-# KambaGo — Auditoria de Segurança
+# KambaGo — Estado de segurança
 
-Data: 2026-11-28
-Branch: `validation/final-release`
-Âmbito: aplicação mobile (Expo SDK 58 + Expo Router + TypeScript), Android.
+## Âmbito e evidência
 
-## Estado
+Esta página reflecte a inspecção do código actual nas migrations 001–017, RLS,
+RPCs, serviços e ecrãs. Não é uma certificação nem substitui revisão por
+responsável de segurança. A auditoria detalhada, com ficheiro, risco e prioridade
+para cada achado, está em
+[`KAMBAGO_IMPLEMENTATION_AUDIT.md`](./KAMBAGO_IMPLEMENTATION_AUDIT.md).
 
-| Item                                  | Estado    | Notas |
-| ------------------------------------- | --------- | ----- |
-| Login simulado (mock auth)            | Resolvido | Removido `mockAuth` / `isMockAuthActive`; grep no bundle exportado não encontra resíduos. |
-| Recuperação de senha                  | Resolvido | `redirectTo` por parâmetro; sem imports nativos em `services/`; deep link `kambago://reset-password`. Ver TEST_REPORT. |
-| Web removida                          | Resolvido | Removidos `maplibre-gl`, `react-map-gl`, `react-native-web`, `react-dom` (diretos) e componentes web. App é só Android/Expo Go. |
-| Segredos em ficheiros versionados     | Resolvido | Sem `service_role`, tokens, `EXPO_TOKEN` ou senhas em `app.json`/`eas.json`/código. |
-| RLS e RPCs de mobilidade              | Resolvido | 14/14 testes pgTAP passam (incl. bloqueio de contas suspensas, divergence de e-mail). |
-| Cast `text → enum` no trigger 013     | Resolvido | Migration `017_fix_email_confirmation_profile_cast.sql`. |
-| Divergência de e-mail na confirmação  | Resolvido | Verificação reintroduzida na migration 017 (regressão da 013 face à 005). |
+## Riscos confirmados ainda não corrigidos
 
-## Verificações
+- Dados de perfil sensíveis, consentimentos, veículo e notificações permitem
+  actualizações directas mais amplas do que o necessário (M008).
+- Descoberta devolve `driver_id` e matrícula antes da aceitação e não exige
+  perfil passageiro activo (M015).
+- As RPCs de reserva/aceitação não validam todos os estados de motorista,
+  passageiro e veículo; pedidos e estados de viagem não aplicam D5 (M008).
+- Pagamentos podem ser eliminados em cascata e não têm constraint de estado ou
+  unicidade por viagem/passageiro (M007); eliminação de conta apaga Auth sem
+  salvaguardar histórico (M001/M009).
+- Consentimento tem origem em `raw_user_meta_data` enviado pelo cliente (M001,
+  M005, M013, M017).
+- Ecrã de reset aceita sessão Auth normal em vez de exigir exclusivamente o
+  evento/fluxo `PASSWORD_RECOVERY`.
+- `supabase/.temp/linked-project.json` está versionado.
 
-- `npm run lint` → 0 erros.
-- `npm test` → 30/30 passam.
-- Testes pgTAP → 14/14 passam (local, Docker).
-- Grep no bundle Android → sem `maplibre`, `react-map-gl`, `mockAuth`, `Modo mock`, `isMockAuthActive`.
-- `expo-doctor` → 19/20 (1 falha de versão de SDK, não de segurança).
+## Controlos já presentes (não equivalem a validação completa)
 
-## Pendências de segurança (fora do código)
+- Existem políticas RLS e RPCs `SECURITY DEFINER` em partes do fluxo.
+- `bootstrap_first_admin` é concedido a `service_role` (M009).
+- `trips` e `trip_requests` não permitem escrita directa por `authenticated`
+  após M008/M011.
+- Confirmação de e-mail verifica divergência entre e-mail Auth e perfil em M017.
+- A pesquisa actual ao código não encontrou `mockAuth`, `isMockAuthActive` ou
+  “Modo mock” nos directórios da app/serviços/store/utils.
+- Armazenamento de sessão nativo usa Expo SecureStore.
+- A configuração pública mobile usa `EXPO_PUBLIC_*`; nunca colocar
+  `service_role`, tokens privados ou credenciais no cliente.
 
-- Configurar SMTP próprio no Supabase (evitar e-mail de teste padrão).
-- Configurar Redirect URLs e Site URL de produção no painel Supabase.
-- Aplicar migrations 001 a 017 no projeto de desenvolvimento.
+## Verificações e limitações
+
+| Verificação | Estado |
+|---|---|
+| Leitura das migrations 001–017 e das RPCs/RLS identificadas na auditoria | **PASSOU** |
+| Revisão dinâmica de permissões num Supabase local | **NÃO EXECUTADO** nesta fase |
+| Verificação do projecto Supabase remoto/produção | **NÃO EXECUTADO**; não acedido |
+| SMTP, redirect URLs, Auth rate limits e credenciais externas | **NÃO EXECUTADO** |
+| Varredura histórica de segredos / Gitleaks | Resultado mencionado em relatórios anteriores, não reexecutado nesta fase |
+| Opengrep | Resultado histórico: ferramenta indisponível; não reexecutado |
+| OWASP ZAP activo | **NÃO EXECUTADO** |
+
+Não afirmar segurança de produção com base em relatórios anteriores: a configuração
+remota e a aplicação de migrations não foram verificadas.
+
+## Acções prioritárias
+
+1. Corrigir grants/RLS/trigger de perfil, veículos, notificações e consentimentos.
+2. Corrigir as RPCs de reservas, transições e descoberta, incluindo validação de
+   actor, estado e concorrência.
+3. Preservar pagamentos, reservas, viagens e auditoria no fluxo de eliminação.
+4. Executar testes pgTAP e de concorrência em Supabase local antes de considerar
+   a ronda validada.
+5. Rever SMTP e redirect URLs no painel Supabase com o responsável, sem alterar
+   configuração remota nesta ronda.

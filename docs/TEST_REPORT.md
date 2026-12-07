@@ -1,117 +1,65 @@
-# KambaGo — Relatório de Testes
+# KambaGo — Relatório de testes
 
-Data: 2026-11-28
-Branch: `validation/final-release`
-Âmbito: aplicação mobile (Expo SDK 58 + Expo Router + TypeScript), Android (Expo Go e APK).
+## Estado desta ronda
 
-## Resumo
+Este relatório será actualizado com resultados das execuções efectivamente
+realizadas. Até essa execução, não reutilizar os resultados históricos abaixo
+como prova de que o estado actual passou.
 
-| Verificação                          | Resultado                              |
-| ------------------------------------ | -------------------------------------- |
-| `npm ci`                             | OK                                     |
-| `npm run lint` (tsc)                 | 0 erros                                |
-| `npm test` (node:test)               | 30 passam, 0 falham (30 total)         |
-| Testes SQL (pgTAP, 14 ficheiros)     | 14/14 passam, 0 falham                 |
-| `expo export --platform android`     | Sucesso (1 bundle .hbc 4.3MB)          |
-| Grep web/mock no bundle              | OK (0 resultados)                      |
-| `expo-doctor`                        | 19/20 (1 falha de versão, não de rede) |
-| `expo start` (CI=1, offline)         | Metro arranca em :8081                 |
+| Verificação | Estado actual |
+|---|---|
+| TypeScript / `npm run lint` | **NÃO EXECUTADO** nesta fase |
+| Testes da app / `npm test` | **NÃO EXECUTADO** nesta fase |
+| Expo Doctor / verificação de dependências | **NÃO EXECUTADO** nesta fase |
+| Export Android | **NÃO EXECUTADO** nesta fase |
+| pgTAP / Supabase local | **NÃO EXECUTADO** nesta fase |
+| Teste real de concorrência | **NÃO EXECUTADO** nesta fase |
+| Deep links e fluxo manual Android/Expo Go | **NÃO EXECUTADO** |
 
-## Tarefa 1 — Testes SQL (pgTAP)
+Na auditoria, Docker daemon estava disponível, mas `supabase`, `psql` e
+`pg_prove` não foram encontrados no `PATH`. Não foi iniciado Supabase local e
+nenhuma base remota foi consultada.
 
-Ambiente: Docker disponível; Supabase CLI 3.4.0; stack local arrancada com
-`npx supabase start`; migrations 001 a 017 aplicadas; extensão `pgtap` instalada.
+## Resultados históricos (não reexecutados)
 
-Execução: cada ficheiro em `supabase/tests/` corrido dentro de `begin; ... rollback;`
-(não altera dados persistentes). Resultado por ficheiro:
+Os ficheiros de relatório anteriores registavam uma execução em
+2026-11-28: `npm run lint` passou; `npm test` reportou 30 testes aprovados;
+14 ficheiros SQL foram reportados como aprovados; export Android passou;
+Expo Doctor reportou 19/20. Estes dados são históricos, não foram reproduzidos
+nesta ronda e não incluem os invariantes definidos em
+[`KAMBAGO_IMPLEMENTATION_AUDIT.md`](./KAMBAGO_IMPLEMENTATION_AUDIT.md).
 
-| Ficheiro                                   | Resultado          |
-| ------------------------------------------ | ------------------ |
-| 001_rls_profiles.sql                       | PASS (6 asserções) |
-| 002_profiles_rls_matching.sql              | PASS (11)          |
-| 003_phone_verification.sql                 | PASS (3)           |
-| 004_fare_rules_rls.sql                     | PASS (6)           |
-| 005_email_verification.sql                 | PASS (10)          |
-| 008_security_hardening.sql                 | PASS (1)           |
-| 009_accounts_profiles.sql                  | PASS (1)           |
-| 010_driver_vehicle_approval.sql            | PASS (1)           |
-| 011_trip_lifecycle.sql                     | PASS (1)           |
-| 012_payments_storage.sql                   | PASS (1)           |
-| 013_concurrency_accept_trip_request.sql    | PASS (1)           |
-| 013_profile_after_email_confirmation.sql   | PASS (4)           |
-| 014_suspended_mobility_block.sql           | PASS (5)           |
-| seed_email_verification.sql                | PASS (1)           |
+O relatório histórico também dizia que:
 
-**Total: 14/14 ficheiros, 0 falhas.**
+- EAS preview/APK não foi executado e `extra.eas.projectId` estava ausente.
+- A configuração de EAS exige login, ID de projecto e variáveis públicas
+  `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY`; credenciais não
+  devem ser registadas neste documento.
+- Testes manuais Android/Expo Go ainda eram necessários para registo,
+  confirmação, recuperação por link, motorista pendente, reservas e suspensão.
+- Gitleaks foi reportado como sem achados e OWASP ZAP não executado; ambos
+  carecem de nova execução para serem considerados actuais.
 
-### Falhas encontradas e resolução
+## Preparação de teste manual após as migrations
 
-Na primeira execução (antes de qualquer correção) falharam 4 ficheiros:
+- Registo e confirmação de e-mail.
+- Login com senha de 6 a 7 caracteres apenas para validar contas antigas; novas
+  contas/reset continuam com mínimo 8.
+- Recuperação da senha com link válido, expirado e inválido; testar arranque frio
+  e link recebido com a app aberta.
+- Pesquisa por corredor/horário; reservar 2 lugares e depois 1 + 1; verificar
+  preço imutável do servidor.
+- Motorista aceita pedidos, fecha entradas, marca embarque/ausência, inicia e
+  conclui; pagamentos e notificações persistem após reinício.
+- Confirmar pagamento em dinheiro, ganhos e histórico de passageiro.
+- Verificar cancelamento de reserva aceita e de viagem.
+- Verificar conta suspensa e fluxo de eliminação com histórico financeiro.
 
-1. **005_email_verification.sql e 013_profile_after_email_confirmation.sql** —
-   causa: bug de cast `text → enum` no trigger `create_profile_after_email_confirmation`
-   (migration 013). As expressões `case ... account_status` devolviam `text` mas a
-   coluna é `public.account_status`. **Corrigido** com a migration
-   `017_fix_email_confirmation_profile_cast.sql` (casts explícitos).
-2. **005 (teste 6)** — a migration 013 reescreveu `confirm_email_verification` e
-   removeu a verificação de divergência de e-mail que existia na migration 005
-   (regressão de segurança). **Corrigido** na migration 017 (verificação restaurada).
-3. **002 e 004** — setup de teste desatualizado face à migration 013 (que passou a
-   criar perfil só após confirmação de e-mail). Os testes inseriam utilizadores com
-   `phone_confirmed_at` e o `update profiles` afetava 0 linhas. **Corrigido** o setup
-   (inserir com e-mail nulo e disparar o trigger com `update email_confirmed_at`),
-   sem alterar as asserções.
+## Restrições de execução
 
-Nenhuma migration 001 a 016 foi editada. A correção é a nova migration 017.
-
-## Tarefa 2 — Validação automática
-
-- **npm ci**: OK.
-- **Lint**: `tsc --noEmit` → 0 erros.
-- **Testes**: `npm test` → 30 testes, 30 passam, 0 falham.
-- **Export Android**: `npx expo export --platform android --output-dir /tmp/final`
-  → sucesso; bundle `_expo/static/js/android/entry-*.hbc` (4.3MB).
-- **Grep no bundle**: `grep -rl "maplibre\|react-map-gl\|mockAuth\|Modo mock\|isMockAuthActive" /tmp/final`
-  → `OK` (0 resultados).
-- **expo-doctor**: 19/20. 1 falha:
-  *Check that packages match versions required by installed Expo SDK* — mismatches
-  de versão minor/patch (expo 58.0.26 vs ~58.1.0; expo-location, expo-notifications,
-  expo-router, expo-splash-screen). Não é falha de rede; resolver com
-  `npx expo install --check`.
-- **expo start**: `CI=1 npx expo start --offline` → Metro arranca em
-  `http://localhost:8081` ("Metro is running in CI mode").
-
-## Tarefa 3 — Preparação do APK (não executado)
-
-- `eas.json`: perfil `preview` com `android.buildType = "apk"` — confirmado.
-- `app.json`: `android.package = ao.kambago.app` — confirmado; sem chaves reais.
-- `extra.eas.projectId` ausente — exige `eas init`.
-
-Comandos a correr pelo utilizador (por ordem):
-
-```bash
-npx eas-cli@latest login
-npx eas-cli@latest init            # se app.json ainda não tiver extra.eas.projectId
-npx eas-cli@latest env:create --environment preview --name EXPO_PUBLIC_SUPABASE_URL --value "<valor>" --visibility plaintext
-npx eas-cli@latest env:create --environment preview --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value "<valor>" --visibility sensitive
-npx eas-cli@latest build --platform android --profile preview
-```
-
-## Tarefa 4 — Testes manuais no Expo Go (por fazer)
-
-- [ ] Registo → código por e-mail → entrada na conta.
-- [ ] Recarregar `/verify-email` com o e-mail guardado; abrir a verificação sem e-mail mostra "Voltar ao registo".
-- [ ] Esqueci a senha → e-mail → link `kambago://` (APK) ou `exp://` (Expo Go) → nova senha → login.
-- [ ] Link inválido ou expirado mostra mensagem e botão para pedir outro.
-- [ ] Motorista pendente não publica viagens nem fica online.
-- [ ] Passageiro procura viagens e solicita lugar.
-- [ ] Motorista aceita pedido, inicia e conclui viagem.
-- [ ] Conta suspensa não executa operações de mobilidade.
-
-## Pendências do utilizador
-
-- **Supabase (remoto)**: configurar Redirect URLs (`kambago://reset-password` e o
-  `exp://` do Expo Go), Site URL de produção e SMTP próprio.
-- **Aplicar migrations 001 a 017** no projeto de desenvolvimento.
-- **Login EAS** e variáveis `EXPO_PUBLIC_*` antes de gerar o APK.
-- **Confirmar a paleta de cores** (vermelho atual `#E53935` ou azul-marinho original).
+- Não aplicar migrations em produção nem executar `supabase db push` ou
+  `supabase db reset` remoto.
+- Não incluir URL/keys Supabase, tokens, e-mails de utilizadores ou outros
+  segredos nos logs deste relatório.
+- Para testes locais, documentar o comando, versão/ferramenta, resultado real e
+  eventual bloqueio; não substituir resultado ausente por inferência.

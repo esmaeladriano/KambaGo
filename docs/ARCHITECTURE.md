@@ -5,15 +5,14 @@
 Aplicação **mobile** construída com Expo SDK 58 + Expo Router + TypeScript.
 O alvo é **Android** (Expo Go e APK). A versão **Web foi removida** do projeto.
 
-## Remoção da Web
+## Estado da plataforma
 
-- `package.json`: removidos os scripts `web` e `build:web`; removidas as
-  dependências `maplibre-gl`, `react-map-gl`, `react-dom` e `react-native-web`.
-- `app.json`: removido o bloco `web` dentro de `expo`.
-- Removidos `components/PassengerMapWebMap.tsx` e `components/PassengerMap.web.tsx`.
-- `react-native-web` e `react-dom` já não são dependências diretas (podem
-  persistir em `node_modules` apenas como dependências transitivas de terceiros).
-- O mapa usa `components/PassengerMap.native.tsx` (react-native-maps) no Android;
+- O alvo do produto é mobile (Android/Expo Go e APK). Não adicionar Web,
+  Next.js, MapLibre ou react-map-gl.
+- O `package.json` observado ainda contém scripts `web`/`build:web` e
+  dependências directas `react-dom`/`react-native-web`; a configuração actual
+  diverge do âmbito mobile-only e deve ser removida sem introduzir substitutos.
+- O mapa Android usa `components/PassengerMap.native.tsx` (react-native-maps);
   `components/PassengerMap.tsx` é o fallback neutro.
 
 ## Tema (paleta padrão)
@@ -40,9 +39,18 @@ todos os usos em `app/` e `components/` foram migrados para as chaves novas.
   recuperação de senha recebem `redirectTo` por parâmetro (sem imports nativos).
 - `services/supabase/`: cliente Supabase e armazenamento de dispositivo.
   `deviceStorage.native.ts` usa `expo-secure-store` (Android Keystore) para
-  cifrar a sessão; `deviceStorage.ts` é o fallback em memória/localStorage.
+  cifrar a sessão; `deviceStorage.ts` é o fallback. O cliente lê configuração
+  pública `EXPO_PUBLIC_*` e mantém compatibilidade com nomes `REACT_APP_*` em
+  `constants/config.ts`.
 
 ## Base de dados
 
-Migrations `001` a `016` em `supabase/migrations/` (não editadas neste trabalho).
-Testes pgTAP em `supabase/tests/`.
+Migrations incrementais 001–017 em `supabase/migrations/`. Não editar migrations
+existentes; novas alterações são aplicadas em ficheiros numerados posteriores.
+Operações sensíveis devem usar RPCs com `auth.uid()`, validação de actor e estado,
+`search_path` fixo, grants explícitos e RLS nas tabelas. Testes pgTAP vivem em
+`supabase/tests/`; scripts de concorrência em `supabase/tests/*.sh`.
+
+O documento canónico das regras funcionais é
+[`BUSINESS_RULES.md`](./BUSINESS_RULES.md). Decisões aguardando aprovação e
+assuntos fora de âmbito estão em [`PRODUCT_DECISIONS.md`](./PRODUCT_DECISIONS.md).
