@@ -60,20 +60,24 @@ Segredos de servidor (apenas em ambiente administrativo seguro, nunca no cliente
 npm ci
 npm run lint          # Verificação TypeScript (inclui app/ e módulos partilhados)
 npm test              # Testes unitários TypeScript (node:test via tsx)
-npx expo start        # Metro/Expo Go
+npm start             # Metro/Expo Go
+npm run web           # Abrir no navegador
 npm run build         # Exportação Android (expo export --platform android)
+npm run build:web     # Exportação web para dist/web
 ```
 
-Use o Expo Go no dispositivo Android para testar a aplicação principal. A pré-visualização web não faz parte deste projeto.
+Use o Expo Go no dispositivo Android para testar a aplicação principal, ou `npm run web` para a abrir no navegador. A interface web funciona sem mapas nativos; a localização do navegador e um fornecedor de mapas web ainda não estão integrados.
 
 ### Estimativa de Custos de Mapas por Viagem (Referência)
 - **Autocompletar**: debounce de `500 ms` e mínimo de `3` caracteres (`TECHNICAL_CONFIG`).
 - **Cálculo de rota**: `1` pedido por viagem criada, guardado em cache de rotas para reutilização no mesmo corredor.
 - **Atualização de posição do motorista**: intervalo fixo de `12 s` (`TECHNICAL_CONFIG.driverLocationIntervalMs`).
 
-### Aplicação móvel
+### Aplicação móvel e navegador
 
-- O projeto é testado no Expo Go para Android. Não existe pré-visualização web oficial.
+- O projeto pode ser executado no Expo Go para Android e no navegador.
+- A aplicação web pode ser executada com `npm run web` e exportada com `npm run build:web`.
+- No navegador, os tokens de sessão usam `localStorage`; o e-mail pendente de verificação é guardado como preferência não sensível.
 - Sem configuração Supabase, todas as operações de autenticação ficam bloqueadas com estado `configuracao_pendente`.
 - Não existe autenticação simulada ou código OTP de teste no cliente.
 

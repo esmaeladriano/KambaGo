@@ -3,9 +3,9 @@ import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import { KAMBAGO_COLORS } from '../../constants/theme';
 import { ptAO } from '../../locales/pt-AO';
+import { preferencesStorage } from '../../services/supabase/deviceStorage';
 import {
   emailVerificationSchema,
   type EmailVerificationFormValues,
@@ -55,10 +55,10 @@ export default function VerifyEmailScreen() {
         setEmail(routeEmail);
         setHasEmail(true);
         await setPendingVerificationEmail(routeEmail);
-        await SecureStore.setItemAsync(PENDING_EMAIL_STORAGE_KEY, routeEmail);
+        await preferencesStorage.setItem(PENDING_EMAIL_STORAGE_KEY, routeEmail);
         return;
       }
-      const stored = await SecureStore.getItemAsync(PENDING_EMAIL_STORAGE_KEY);
+      const stored = await preferencesStorage.getItem(PENDING_EMAIL_STORAGE_KEY);
       if (stored && mounted) {
         setEmail(stored);
         setHasEmail(true);
@@ -82,7 +82,7 @@ export default function VerifyEmailScreen() {
   }, [resendSeconds]);
 
   const clearPendingEmail = async () => {
-    await SecureStore.deleteItemAsync(PENDING_EMAIL_STORAGE_KEY);
+    await preferencesStorage.removeItem(PENDING_EMAIL_STORAGE_KEY);
     await setPendingVerificationEmail('');
   };
 
