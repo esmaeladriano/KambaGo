@@ -1,6 +1,6 @@
 -- Behaviour tests for migration 021. Run only against Supabase local.
 begin;
-select plan(29);
+select plan(30);
 
 do $$
 declare
@@ -231,6 +231,17 @@ select ok(
       and not is_available
    from public.profiles where id = 'a0210000-0000-4000-8000-000000000002'),
   'A mudança de telefone via Auth invalida verificação e aprovação de motorista'
+);
+update auth.users
+set phone_confirmed_at = now()
+where id = 'a0210000-0000-4000-8000-000000000002';
+select ok(
+  (select phone = '+244923021012'
+      and phone_verified
+      and account_status = 'pendente'
+      and driver_review_status = 'pendente'
+   from public.profiles where id = 'a0210000-0000-4000-8000-000000000002'),
+  'A confirmação Auth volta a verificar o telefone sem reaprovar o motorista'
 );
 
 select set_config('request.jwt.claim.sub', 'a0210000-0000-4000-8000-000000000004', true);

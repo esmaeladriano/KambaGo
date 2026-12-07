@@ -647,11 +647,19 @@ export async function deleteMyAccount(): Promise<AuthActionResult> {
     };
   }
 
-  await supabase.auth.signOut();
+  const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+  if (signOutError) {
+    return {
+      ok: true,
+      status: 'success',
+      message: ptAO.profile.deleteAccount.signOutWarning,
+    };
+  }
+
   return {
     ok: true,
     status: 'success',
-    message: ptAO.auth.actions.logout,
+    message: ptAO.profile.deleteAccount.success,
   };
 }
 

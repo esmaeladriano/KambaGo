@@ -223,7 +223,11 @@ begin
     where id = new.id;
   elsif new.phone_confirmed_at is distinct from old.phone_confirmed_at then
     update public.profiles
-    set phone_verified = new.phone_confirmed_at is not null
+    set phone = nullif(trim(coalesce(new.phone, '')), ''),
+        phone_verified = (
+          new.phone_confirmed_at is not null
+          and nullif(trim(coalesce(new.phone, '')), '') is not null
+        )
     where id = new.id;
   end if;
 

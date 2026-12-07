@@ -217,6 +217,9 @@ export const ptAO = {
         'A exclusão definitiva requer ligação ativa ao servidor Supabase.',
       historyBlocked:
         'A conta tem histórico de viagens, veículos ou pagamentos que deve ser preservado; contacte o suporte para revisão.',
+      success: 'A conta foi eliminada.',
+      signOutWarning:
+        'A conta foi eliminada, mas não foi possível limpar a sessão local. Reinicia a aplicação.',
     },
   },
   legal: {

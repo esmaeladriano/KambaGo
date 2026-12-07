@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, View, Text, StyleSheet, TextInput, Pressable } from 'react-native';
+import { Alert, ScrollView, View, Text, StyleSheet, TextInput, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { KAMBAGO_COLORS } from '../../constants/theme';
 import { ptAO } from '../../locales/pt-AO';
@@ -29,7 +29,16 @@ export default function PrivacyLegalScreen() {
         return;
       }
       useAuthStore.getState().setProfile(null);
-      router.replace('/(auth)/welcome');
+      if (result.message === ptAO.profile.deleteAccount.signOutWarning) {
+        Alert.alert(
+          ptAO.profile.deleteAccount.title,
+          result.message,
+          [{ text: 'OK', onPress: () => router.replace('/(auth)/welcome') }],
+          { cancelable: false }
+        );
+      } else {
+        router.replace('/(auth)/welcome');
+      }
     } catch (error) {
       setDeleteFeedback(
         error instanceof Error ? error.message : 'Não foi possível solicitar a eliminação da conta.'
