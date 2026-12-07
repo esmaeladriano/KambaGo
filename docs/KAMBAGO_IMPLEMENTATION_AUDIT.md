@@ -89,3 +89,14 @@ Esta execução não validou concorrência real, export mobile, deep links, flux
 manual, configuração remota nem quaisquer dados de produção. Os itens 6, 8–11,
 13, 16, 24–25 e 27–29 permanecem por resolver ou validar; os principais fluxos
 de pedidos, ciclo de viagem, pagamentos e notificações foram ligados à app.
+
+## Validação mobile e dependências
+
+Após a actualização transitiva do lockfile, `npm run lint`, `npm test` (34/34),
+`npm run build:android` e pgTAP local (16 ficheiros, 80 testes) passaram. O
+`npm audit --omit=dev` reporta três ocorrências moderadas relacionadas com duas
+advisories de `minimatch` através de `@expo/fingerprint`; o caminho de correcção
+automático disponível rebaixa Expo para 52.0.49, incompatível com o SDK 58
+pretendido, e não foi aplicado. Expo Doctor, concorrência real, fluxos manuais e
+deep links continuam **NÃO EXECUTADO**. A stack e os testes SQL foram locais;
+nenhuma alteração foi aplicada remotamente.

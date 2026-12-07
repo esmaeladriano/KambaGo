@@ -9,10 +9,11 @@ apenas a stack local; nenhuma migration foi aplicada remotamente.
 |---|---|
 | TypeScript / `npm run lint` | **PASSOU** — `tsc --noEmit` |
 | Testes da app / `npm test` | **PASSOU** — 34/34 |
+| Export Android / `npm run build:android` | **PASSOU** — bundle Android exportado |
 | Expo Doctor / verificação de dependências | **NÃO EXECUTADO** nesta fase |
-| Export Android | **NÃO EXECUTADO** nesta fase |
 | Aplicação local das migrations 019–020 | **PASSOU** — Supabase CLI 3.5.0 |
-| pgTAP / Supabase local | **PASSOU** — 16 ficheiros, 80 testes |
+| pgTAP / Supabase local | **PASSOU** — 16 ficheiros, 80 testes, reexecutado após actualização do lockfile |
+| `npm audit --omit=dev` | **FALHOU** — 3 vulnerabilidades moderadas transitivas em `minimatch` via Expo; correcção forçada propõe downgrade incompatível para Expo 52 |
 | Teste real de concorrência | **NÃO EXECUTADO** nesta fase |
 | Deep links e fluxo manual Android/Expo Go | **NÃO EXECUTADO** |
 
@@ -20,13 +21,20 @@ Comandos executados:
 
 - `npm run lint`
 - `npm test`
+- `npm run build:android`
+- `npm audit --omit=dev`
 - `npx --yes supabase@latest migration up --local`
 - `npx --yes supabase@latest test db`
 
 O Supabase local arrancou e aplicou migrations 001–018; migrations 019–020
 foram depois aplicadas com destino explicitamente local. A suite pgTAP passou
 após adaptar fixtures antigos ao contrato versionado de tarifas e ao campo
-obrigatório `departure_at`. Nenhuma URL, chave ou credencial foi registada.
+obrigatório `departure_at`, e voltou a passar após a actualização de
+dependências. O audit identificou duas advisories moderadas de `minimatch`
+transitivo (três ocorrências no grafo); `npm audit fix` sem `--force` removeu
+os achados críticos anteriores. A correcção restante proposta pelo npm rebaixa
+Expo para 52.0.49, pelo que não foi aplicada. Nenhuma configuração remota foi
+alterada.
 
 ## Resultados históricos (não reexecutados)
 
