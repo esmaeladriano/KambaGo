@@ -233,6 +233,22 @@ test('integration readiness reports pending configuration when env vars are abse
   }
 });
 
+test('integration readiness reads Next.js public Supabase environment variables', () => {
+  const previousUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const previousKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://kambago.example';
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'test-publishable-key';
+
+  try {
+    assert.equal(getIntegrationReadiness().supabaseConfigured, true);
+  } finally {
+    if (previousUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = previousUrl;
+    if (previousKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = previousKey;
+  }
+});
+
 test('auth operations strictly return pending_configuration in production without env keys', async () => {
   const prevAppEnv = process.env.EXPO_PUBLIC_APP_ENV;
   process.env.EXPO_PUBLIC_APP_ENV = 'production';
