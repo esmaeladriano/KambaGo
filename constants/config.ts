@@ -17,22 +17,44 @@ export const TECHNICAL_CONFIG = {
   autocompleteMinChars: 3,
 } as const;
 
+function readStaticExpoPublicValue(key: string): string | undefined {
+  if (typeof process === 'undefined' || !process.env) {
+    return undefined;
+  }
+  switch (key) {
+    case 'EXPO_PUBLIC_SUPABASE_URL':
+      return process.env.EXPO_PUBLIC_SUPABASE_URL;
+    case 'EXPO_PUBLIC_SUPABASE_ANON_KEY':
+      return process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+    case 'EXPO_PUBLIC_MAPS_PROVIDER':
+      return process.env.EXPO_PUBLIC_MAPS_PROVIDER;
+    case 'EXPO_PUBLIC_MAPBOX_PUBLIC_TOKEN':
+      return process.env.EXPO_PUBLIC_MAPBOX_PUBLIC_TOKEN;
+    case 'EXPO_PUBLIC_GOOGLE_MAPS_API_KEY':
+      return process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY;
+    case 'EXPO_PUBLIC_EXPO_PROJECT_ID':
+      return process.env.EXPO_PUBLIC_EXPO_PROJECT_ID;
+    case 'EXPO_PUBLIC_APP_ENV':
+      return process.env.EXPO_PUBLIC_APP_ENV;
+    default:
+      return process.env[key];
+  }
+}
+
 function readEnvValue(keys: string[]): string {
   const metaEnv =
     typeof import.meta !== 'undefined' && (import.meta as unknown as { env?: Record<string, string | undefined> }).env
       ? (import.meta as unknown as { env: Record<string, string | undefined> }).env
       : undefined;
 
-  const procEnv = typeof process !== 'undefined' && process.env ? process.env : undefined;
-
   for (const key of keys) {
+    const fromStatic = readStaticExpoPublicValue(key);
+    if (typeof fromStatic === 'string' && fromStatic.trim().length > 0) {
+      return fromStatic.trim();
+    }
     const fromMeta = metaEnv?.[key];
     if (typeof fromMeta === 'string' && fromMeta.trim().length > 0) {
       return fromMeta.trim();
-    }
-    const fromProc = procEnv?.[key];
-    if (typeof fromProc === 'string' && fromProc.trim().length > 0) {
-      return fromProc.trim();
     }
   }
   return '';

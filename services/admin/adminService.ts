@@ -1,5 +1,18 @@
 import { getSupabaseClient } from '../supabase/client';
 import { parsePostgresBigint } from '../trips/tripsService';
+import { useAuthStore } from '../../store/useAuthStore';
+import {
+  demoApproveDriver,
+  demoApproveVehicle,
+  demoFetchAdminQueue,
+  demoFetchAdminStats,
+  demoFetchAdminTrips,
+  demoFetchAdminUsers,
+  demoRejectDriver,
+  demoRejectVehicle,
+  demoSetAccountStatusAdmin,
+  demoVerifyDriverPhone,
+} from '../demo/demoService';
 
 export interface PendingDriver {
   id: string;
@@ -57,6 +70,9 @@ export async function fetchAdminQueue(): Promise<{
   vehicles: PendingVehicle[];
   message?: string;
 }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoFetchAdminQueue();
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return { ok: false, drivers: [], vehicles: [], message: 'Supabase não configurado.' };
@@ -95,6 +111,9 @@ export async function fetchAdminUsers(): Promise<{
   users: AdminUser[];
   message?: string;
 }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoFetchAdminUsers();
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return { ok: false, users: [], message: 'Supabase não configurado.' };
@@ -117,6 +136,9 @@ export async function fetchAdminTrips(): Promise<{
   trips: AdminTrip[];
   message?: string;
 }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoFetchAdminTrips();
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return { ok: false, trips: [], message: 'Supabase não configurado.' };
@@ -139,6 +161,9 @@ export async function fetchAdminStats(): Promise<{
   stats: AdminStats;
   message?: string;
 }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoFetchAdminStats();
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return {
@@ -205,6 +230,7 @@ export async function fetchAdminStats(): Promise<{
 }
 
 export async function approveDriver(id: string): Promise<{ ok: boolean; message: string }> {
+  if (useAuthStore.getState().isDemoMode) return demoApproveDriver(id);
   const supabase = getSupabaseClient();
   if (!supabase) return { ok: false, message: 'Supabase não configurado.' };
   const { error } = await supabase.rpc('approve_driver', { p_driver_id: id });
@@ -212,6 +238,7 @@ export async function approveDriver(id: string): Promise<{ ok: boolean; message:
 }
 
 export async function verifyDriverPhone(id: string): Promise<{ ok: boolean; message: string }> {
+  if (useAuthStore.getState().isDemoMode) return demoVerifyDriverPhone(id);
   const supabase = getSupabaseClient();
   if (!supabase) return { ok: false, message: 'Supabase não configurado.' };
   const { error } = await supabase.rpc('verify_driver_phone_admin', { p_driver_id: id });
@@ -221,6 +248,7 @@ export async function verifyDriverPhone(id: string): Promise<{ ok: boolean; mess
 }
 
 export async function rejectDriver(id: string, reason: string): Promise<{ ok: boolean; message: string }> {
+  if (useAuthStore.getState().isDemoMode) return demoRejectDriver(id, reason);
   const supabase = getSupabaseClient();
   if (!supabase) return { ok: false, message: 'Supabase não configurado.' };
   const { error } = await supabase.rpc('reject_driver', { p_driver_id: id, p_reason: reason });
@@ -228,6 +256,7 @@ export async function rejectDriver(id: string, reason: string): Promise<{ ok: bo
 }
 
 export async function approveVehicle(id: string): Promise<{ ok: boolean; message: string }> {
+  if (useAuthStore.getState().isDemoMode) return demoApproveVehicle(id);
   const supabase = getSupabaseClient();
   if (!supabase) return { ok: false, message: 'Supabase não configurado.' };
   const { error } = await supabase.rpc('approve_vehicle', { p_vehicle_id: id });
@@ -235,6 +264,7 @@ export async function approveVehicle(id: string): Promise<{ ok: boolean; message
 }
 
 export async function rejectVehicle(id: string, reason: string): Promise<{ ok: boolean; message: string }> {
+  if (useAuthStore.getState().isDemoMode) return demoRejectVehicle(id, reason);
   const supabase = getSupabaseClient();
   if (!supabase) return { ok: false, message: 'Supabase não configurado.' };
   const { error } = await supabase.rpc('reject_vehicle', { p_vehicle_id: id, p_reason: reason });
@@ -242,6 +272,7 @@ export async function rejectVehicle(id: string, reason: string): Promise<{ ok: b
 }
 
 export async function suspendAccount(id: string): Promise<{ ok: boolean; message: string }> {
+  if (useAuthStore.getState().isDemoMode) return demoSetAccountStatusAdmin(id, 'suspensa');
   const supabase = getSupabaseClient();
   if (!supabase) return { ok: false, message: 'Supabase não configurado.' };
   const { error } = await supabase.rpc('set_account_status_admin', {
@@ -252,6 +283,7 @@ export async function suspendAccount(id: string): Promise<{ ok: boolean; message
 }
 
 export async function reactivateAccount(id: string): Promise<{ ok: boolean; message: string }> {
+  if (useAuthStore.getState().isDemoMode) return demoSetAccountStatusAdmin(id, 'ativa');
   const supabase = getSupabaseClient();
   if (!supabase) return { ok: false, message: 'Supabase não configurado.' };
   const { error } = await supabase.rpc('set_account_status_admin', {

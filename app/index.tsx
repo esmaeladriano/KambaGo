@@ -1,17 +1,37 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { KAMBAGO_COLORS } from '../constants/theme';
 import { getSupabaseClient } from '../services/supabase/client';
 import { fetchMyProfile } from '../services/auth/authService';
 import { useAuthStore } from '../store/useAuthStore';
+import LuandaLandingWeb from '../components/web/LuandaLandingWeb';
 
 export default function IndexScreen() {
   const setProfile = useAuthStore((state) => state.setProfile);
+  const profile = useAuthStore((state) => state.profile);
+  const isDemoMode = useAuthStore((state) => state.isDemoMode);
   const carPosition = useRef(new Animated.Value(-220)).current;
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(Platform.OS === 'web');
 
   useEffect(() => {
+    if (Platform.OS === 'web') {
+      if (!isDemoMode && !profile) {
+        const supabase = getSupabaseClient();
+        if (supabase) {
+          void supabase.auth.getSession().then(async ({ data }) => {
+            if (data.session) {
+              const profileResult = await fetchMyProfile();
+              if (profileResult.ok && profileResult.data) {
+                setProfile(profileResult.data);
+              }
+            }
+          });
+        }
+      }
+      return;
+    }
+
     const animation = Animated.timing(carPosition, {
       toValue: 220,
       duration: 900,
@@ -28,7 +48,13 @@ export default function IndexScreen() {
           if (profileResult.ok && profileResult.data) {
             setProfile(profileResult.data);
             setReady(true);
-            router.replace(profileResult.data.role === 'driver' ? '/(driver)' : '/(passenger)');
+            router.replace(
+              profileResult.data.role === 'driver'
+                ? '/(driver)'
+                : profileResult.data.role === 'admin'
+                  ? '/admin'
+                  : '/(passenger)'
+            );
             return;
           }
         }
@@ -41,7 +67,11 @@ export default function IndexScreen() {
       clearTimeout(timer);
       animation.stop();
     };
-  }, [carPosition, setProfile]);
+  }, [carPosition, isDemoMode, profile, setProfile]);
+
+  if (Platform.OS === 'web') {
+    return <LuandaLandingWeb />;
+  }
 
   return (
     <View style={styles.container}>

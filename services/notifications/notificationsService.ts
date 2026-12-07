@@ -1,6 +1,11 @@
 import { readAppConfig } from '../../constants/config';
 import { ptAO } from '../../locales/pt-AO';
 import { getSupabaseClient } from '../supabase/client';
+import { useAuthStore } from '../../store/useAuthStore';
+import {
+  demoFetchMyNotifications,
+  demoMarkNotificationRead,
+} from '../demo/demoService';
 
 export interface NotificationCapabilityState {
   enabled: boolean;
@@ -33,6 +38,9 @@ export async function fetchMyNotifications(): Promise<{
   notifications: AppNotification[];
   message?: string;
 }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoFetchMyNotifications();
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return { ok: false, notifications: [], message: 'Supabase não configurado.' };
@@ -52,6 +60,9 @@ export async function fetchMyNotifications(): Promise<{
 export async function markNotificationRead(
   notificationId: string
 ): Promise<{ ok: boolean; message?: string }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoMarkNotificationRead(notificationId);
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return { ok: false, message: 'Supabase não configurado.' };

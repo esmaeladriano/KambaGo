@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,6 +21,7 @@ import {
   type TripRequestRow,
 } from '../../services/trips/tripsService';
 import { formatKz } from '../../utils/accountState';
+import WebPortalShell from '../../components/web/WebPortalShell';
 
 export default function DriverDashboardScreen() {
   const profile = useAuthStore((state) => state.profile);
@@ -45,6 +47,7 @@ export default function DriverDashboardScreen() {
       setIsAvailable(false);
       setStatsLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
 
   const updateAvailability = async (available: boolean) => {
@@ -135,136 +138,142 @@ export default function DriverDashboardScreen() {
     statsLoading ? '…' : value === null ? '—' : value;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.greeting}>Motorista</Text>
-          {profile?.fullName ? (
-            <Text style={styles.name}>{profile.fullName}</Text>
-          ) : null}
-        </View>
-        <View style={[styles.status, isAvailable ? styles.statusOnline : null]}>
-          <Text style={[styles.statusText, isAvailable ? styles.statusTextOnline : null]}>
-            {isAvailable ? 'Online' : 'Offline'}
-          </Text>
-        </View>
-      </View>
-
-      {profile?.accountStatus !== 'ativa' && (
-        <View style={styles.pendingCard}>
-          <Text style={styles.pendingTitle}>Conta aguardando aprovação</Text>
-          <Text style={styles.pendingText}>
-            O estado do motorista só fica ativo após aprovação administrativa.
-          </Text>
-        </View>
-      )}
-
-      {feedback ? <Text style={styles.feedback}>{feedback}</Text> : null}
-      <Pressable onPress={() => void refreshDashboard()} disabled={statsLoading}>
-        <Text style={styles.refresh}>Actualizar dados</Text>
-      </Pressable>
-
-      <View style={styles.availability}>
-        <View>
-          <Text style={styles.cardTitle}>Disponibilidade</Text>
-          <Text style={styles.cardText}>Receber novas solicitações</Text>
-        </View>
-        <Switch
-          value={isAvailable}
-          disabled={
-            profile?.accountStatus !== 'ativa' || availabilityLoading
-          }
-          onValueChange={(available) => void updateAvailability(available)}
-          trackColor={{
-            true: KAMBAGO_COLORS.primary,
-            false: KAMBAGO_COLORS.border,
-          }}
-        />
-      </View>
-
-      <View style={styles.summaryRow}>
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryValue}>{displayStat(tripsToday)}</Text>
-          <Text style={styles.summaryLabel}>Viagens hoje</Text>
-        </View>
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryValue}>{displayStat(tripsCompleted)}</Text>
-          <Text style={styles.summaryLabel}>Viagens concluídas</Text>
-        </View>
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryValue}>{displayStat(pendingRequestsCount)}</Text>
-          <Text style={styles.summaryLabel}>Solicitações pendentes</Text>
-        </View>
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryValue}>{displayStat(availableSeatsCount)}</Text>
-          <Text style={styles.summaryLabel}>Lugares disponíveis</Text>
-        </View>
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryValue}>
-            {confirmedEarnings === null
-              ? statsLoading ? '…' : '—'
-              : formatKz(confirmedEarnings)}
-          </Text>
-          <Text style={styles.summaryLabel}>Ganhos confirmados</Text>
-        </View>
-      </View>
-
-      <Text style={styles.sectionTitle}>Solicitações recebidas</Text>
-      {requestsLoading ? (
-        <Text style={styles.emptyText}>A carregar solicitações...</Text>
-      ) : requests.length === 0 ? (
-        <Text style={styles.emptyText}>
-          {isAvailable
-            ? 'Não existem solicitações novas neste momento.'
-            : 'Ative a disponibilidade para ver solicitações.'}
-        </Text>
-      ) : (
-        requests.map((request) => (
-          <View key={request.id} style={styles.requestCard}>
-            <View style={styles.requestInfo}>
-              <Text style={styles.requestPassenger}>Novo pedido de passageiro</Text>
-              <Text style={styles.requestRoute}>
-                {request.origin_name ?? 'Origem'} →{' '}
-                {request.destination_name ?? 'Destino'}
-              </Text>
-              <Text style={styles.requestMeta}>
-                {request.seats_requested} lugar(es)
-                {request.estimated_fare_kz !== null
-                  ? ` · ${formatKz(request.estimated_fare_kz)}`
-                  : ' · Preço indisponível'}
-              </Text>
-            </View>
-            {request.status === 'pendente' && (
-              <View style={styles.requestActions}>
-                <Pressable
-                  style={styles.acceptButton}
-                  disabled={requestActionId !== ''}
-                  onPress={() => void handleRequest(request, acceptTripRequest)}
-                >
-                  <Text style={styles.buttonText}>Aceitar</Text>
-                </Pressable>
-                <Pressable
-                  style={styles.rejectButton}
-                  disabled={requestActionId !== ''}
-                  onPress={() => void handleRequest(request, rejectTripRequest)}
-                >
-                  <Text style={styles.buttonText}>Rejeitar</Text>
-                </Pressable>
-              </View>
-            )}
+    <WebPortalShell
+      sectionTitle="Painel do Motorista"
+      subtitle="Gere a tua disponibilidade em Luanda, aceita reservas e acompanha os teus ganhos em Kz."
+    >
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <View style={[styles.header, Platform.OS === 'web' && styles.headerWeb]}>
+          <View>
+            <Text style={styles.greeting}>Motorista</Text>
+            {profile?.fullName ? (
+              <Text style={styles.name}>{profile.fullName}</Text>
+            ) : null}
           </View>
-        ))
-      )}
+          <View style={[styles.status, isAvailable ? styles.statusOnline : null]}>
+            <Text style={[styles.statusText, isAvailable ? styles.statusTextOnline : null]}>
+              {isAvailable ? 'Online' : 'Offline'}
+            </Text>
+          </View>
+        </View>
 
-      {statsLoading && <Text style={styles.body}>A carregar indicadores...</Text>}
-    </ScrollView>
+        {profile?.accountStatus !== 'ativa' && (
+          <View style={styles.pendingCard}>
+            <Text style={styles.pendingTitle}>Conta aguardando aprovação</Text>
+            <Text style={styles.pendingText}>
+              O estado do motorista só fica ativo após aprovação administrativa. E-mail verificado não basta para publicar viagens.
+            </Text>
+          </View>
+        )}
+
+        {feedback ? <Text style={styles.feedback}>{feedback}</Text> : null}
+        <Pressable onPress={() => void refreshDashboard()} disabled={statsLoading}>
+          <Text style={styles.refresh}>Actualizar dados</Text>
+        </Pressable>
+
+        <View style={styles.availability}>
+          <View>
+            <Text style={styles.cardTitle}>Disponibilidade</Text>
+            <Text style={styles.cardText}>Receber novas solicitações</Text>
+          </View>
+          <Switch
+            value={isAvailable}
+            disabled={
+              profile?.accountStatus !== 'ativa' || availabilityLoading
+            }
+            onValueChange={(available) => void updateAvailability(available)}
+            trackColor={{
+              true: KAMBAGO_COLORS.primary,
+              false: KAMBAGO_COLORS.border,
+            }}
+          />
+        </View>
+
+        <View style={styles.summaryRow}>
+          <View style={styles.summaryCard}>
+            <Text style={styles.summaryValue}>{displayStat(tripsToday)}</Text>
+            <Text style={styles.summaryLabel}>Viagens hoje</Text>
+          </View>
+          <View style={styles.summaryCard}>
+            <Text style={styles.summaryValue}>{displayStat(tripsCompleted)}</Text>
+            <Text style={styles.summaryLabel}>Viagens concluídas</Text>
+          </View>
+          <View style={styles.summaryCard}>
+            <Text style={styles.summaryValue}>{displayStat(pendingRequestsCount)}</Text>
+            <Text style={styles.summaryLabel}>Solicitações pendentes</Text>
+          </View>
+          <View style={styles.summaryCard}>
+            <Text style={styles.summaryValue}>{displayStat(availableSeatsCount)}</Text>
+            <Text style={styles.summaryLabel}>Lugares disponíveis</Text>
+          </View>
+          <View style={styles.summaryCard}>
+            <Text style={styles.summaryValue}>
+              {confirmedEarnings === null
+                ? statsLoading ? '…' : '—'
+                : formatKz(confirmedEarnings)}
+            </Text>
+            <Text style={styles.summaryLabel}>Ganhos confirmados</Text>
+          </View>
+        </View>
+
+        <Text style={styles.sectionTitle}>Solicitações recebidas</Text>
+        {requestsLoading ? (
+          <Text style={styles.emptyText}>A carregar solicitações...</Text>
+        ) : requests.length === 0 ? (
+          <Text style={styles.emptyText}>
+            {isAvailable
+              ? 'Não existem solicitações novas neste momento.'
+              : 'Ative a disponibilidade para ver solicitações.'}
+          </Text>
+        ) : (
+          requests.map((request) => (
+            <View key={request.id} style={styles.requestCard}>
+              <View style={styles.requestInfo}>
+                <Text style={styles.requestPassenger}>Novo pedido de passageiro</Text>
+                <Text style={styles.requestRoute}>
+                  {request.origin_name ?? 'Origem'} →{' '}
+                  {request.destination_name ?? 'Destino'}
+                </Text>
+                <Text style={styles.requestMeta}>
+                  {request.seats_requested} lugar(es)
+                  {request.estimated_fare_kz !== null
+                    ? ` · ${formatKz(request.estimated_fare_kz)}`
+                    : ' · Preço indisponível'}
+                </Text>
+              </View>
+              {request.status === 'pendente' && (
+                <View style={styles.requestActions}>
+                  <Pressable
+                    style={styles.acceptButton}
+                    disabled={requestActionId !== ''}
+                    onPress={() => void handleRequest(request, acceptTripRequest)}
+                  >
+                    <Text style={styles.buttonText}>Aceitar</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.rejectButton}
+                    disabled={requestActionId !== ''}
+                    onPress={() => void handleRequest(request, rejectTripRequest)}
+                  >
+                    <Text style={styles.buttonText}>Rejeitar</Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          ))
+        )}
+
+        {statsLoading && <Text style={styles.body}>A carregar indicadores...</Text>}
+      </ScrollView>
+    </WebPortalShell>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: KAMBAGO_COLORS.background },
-  content: { padding: 20, gap: 14 },
+  content: { padding: 4, gap: 14 },
   header: { marginTop: 34, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  headerWeb: { marginTop: 0 },
   greeting: { color: KAMBAGO_COLORS.textSecondary, fontSize: 13 },
   name: { color: KAMBAGO_COLORS.textPrimary, fontSize: 22, fontWeight: '800' },
   status: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: KAMBAGO_COLORS.surfaceMuted },
@@ -280,7 +289,7 @@ const styles = StyleSheet.create({
   cardTitle: { color: KAMBAGO_COLORS.textPrimary, fontWeight: '800', fontSize: 16 },
   cardText: { color: KAMBAGO_COLORS.textSecondary, marginTop: 4 },
   summaryRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  summaryCard: { flex: 1, minWidth: 120, backgroundColor: '#FFFFFF', borderRadius: 16, borderWidth: 1, borderColor: KAMBAGO_COLORS.border, padding: 14 },
+  summaryCard: { flex: 1, minWidth: 140, backgroundColor: '#FFFFFF', borderRadius: 16, borderWidth: 1, borderColor: KAMBAGO_COLORS.border, padding: 14 },
   summaryValue: { color: KAMBAGO_COLORS.textPrimary, fontSize: 20, fontWeight: '800' },
   summaryLabel: { color: KAMBAGO_COLORS.textSecondary, marginTop: 4, fontSize: 12 },
   sectionTitle: { color: KAMBAGO_COLORS.textPrimary, fontSize: 18, fontWeight: '800', marginTop: 6 },

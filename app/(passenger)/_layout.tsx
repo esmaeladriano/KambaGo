@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 import { KAMBAGO_COLORS } from '../../constants/theme';
 
@@ -8,6 +9,7 @@ export default function PassengerLayout() {
         headerShown: false,
         tabBarActiveTintColor: KAMBAGO_COLORS.primaryDark,
         tabBarInactiveTintColor: KAMBAGO_COLORS.textSecondary,
+        tabBarStyle: Platform.OS === 'web' ? { display: 'none' } : undefined,
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Início' }} />

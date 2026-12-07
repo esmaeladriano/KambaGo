@@ -1,5 +1,4 @@
-import { Text, View, StyleSheet } from 'react-native';
-import { KAMBAGO_COLORS } from '../constants/theme';
+import LuandaInteractiveMap from './web/LuandaInteractiveMap';
 
 export interface PassengerMapRegion {
   latitude: number;
@@ -8,26 +7,19 @@ export interface PassengerMapRegion {
   longitudeDelta: number;
 }
 
-export default function PassengerMap(_props: {
+export default function PassengerMap(props: {
   region: PassengerMapRegion;
   showMarker: boolean;
+  originId?: string;
+  destinationId?: string;
+  onSelectZone?: (zoneId: string) => void;
 }) {
   return (
-    <View style={styles.container}>
-      <Text style={styles.text}>Mapas indisponíveis nesta plataforma.</Text>
-    </View>
+    <LuandaInteractiveMap
+      originId={props.originId ?? 'zango'}
+      destinationId={props.destinationId ?? 'mutamba'}
+      onSelectZone={props.onSelectZone}
+      compact
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: KAMBAGO_COLORS.surfaceMuted,
-  },
-  text: {
-    color: KAMBAGO_COLORS.textSecondary,
-    fontWeight: '700',
-  },
-});

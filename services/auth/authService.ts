@@ -10,6 +10,18 @@ import type {
 import type { DbProfileRow, PublicProfileInfoRow } from '../../types/database';
 import { getSupabaseClient } from '../supabase/client';
 import { normalizeAngolanPhone } from '../../utils/validation';
+import { useAuthStore } from '../../store/useAuthStore';
+import {
+  demoDeleteAccount,
+  demoFetchMyProfile,
+  demoLoginUser,
+  demoRegisterUser,
+  demoRequestPasswordReset,
+  demoResendEmailCode,
+  demoSignOut,
+  demoUpdateProfilePreferences,
+  demoVerifyEmailCode,
+} from '../demo/demoService';
 
 const AVATAR_BUCKET = 'profile-avatars';
 const SIGNED_URL_TTL_SECONDS = 300;
@@ -61,6 +73,9 @@ export function mapDbProfileToUserProfile(
 export async function registerUser(
   payload: RegisterPayload
 ): Promise<AuthActionResult<{ userId: string }>> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoRegisterUser(payload);
+  }
   const supabase = resolveAuthClient();
   if (!supabase) {
     return {
@@ -163,6 +178,9 @@ function isUnconfirmedEmailAuthError(message: string | undefined): boolean {
 export async function loginUser(
   payload: LoginPayload
 ): Promise<AuthActionResult<UserProfile>> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoLoginUser(payload);
+  }
   const supabase = resolveAuthClient();
   if (!supabase) {
     return {
@@ -254,7 +272,10 @@ export async function loginUserWithClient(
 export async function requestPasswordReset(
   email: string,
   redirectTo: string
-): Promise<AuthActionResult> {
+): Promise<AuthActionResult<{ resetUrl?: string }>> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoRequestPasswordReset(email);
+  }
   const supabase = resolveAuthClient();
   if (!supabase) {
     return {
@@ -271,7 +292,7 @@ export async function requestPasswordResetWithClient(
   supabase: SupabaseAuthLike,
   email: string,
   redirectTo: string
-): Promise<AuthActionResult> {
+): Promise<AuthActionResult<{ resetUrl?: string }>> {
   const trimmedEmail = email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
     return {
@@ -353,6 +374,9 @@ export async function sendEmailAuthLinkWithClient(
 }
 
 export async function sendEmailVerificationCode(email: string): Promise<AuthActionResult> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoResendEmailCode(email);
+  }
   const supabase = resolveAuthClient();
   if (!supabase) {
     return {
@@ -410,6 +434,9 @@ export function getEmailConfirmationFeedback(
 export async function verifyEmailCode(
   payload: EmailVerifyPayload
 ): Promise<AuthActionResult<UserProfile>> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoVerifyEmailCode(payload);
+  }
   const supabase = resolveAuthClient();
   if (!supabase) {
     return {
@@ -480,6 +507,9 @@ export async function verifyEmailCodeWithClient(
 }
 
 export async function fetchMyProfile(): Promise<AuthActionResult<UserProfile>> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoFetchMyProfile();
+  }
   const supabase = resolveAuthClient();
   if (!supabase) {
     return {
@@ -597,6 +627,9 @@ export async function updateProfilePreferences(
     inttRegistrationNumber?: string;
   }
 ): Promise<AuthActionResult<UserProfile>> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoUpdateProfilePreferences(userId, updates);
+  }
   const supabase = resolveAuthClient();
   if (!supabase) {
     return {
@@ -641,6 +674,9 @@ export async function updateProfilePreferences(
 }
 
 export async function deleteMyAccount(): Promise<AuthActionResult> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoDeleteAccount();
+  }
   const supabase = resolveAuthClient();
   if (!supabase) {
     return {
@@ -726,6 +762,10 @@ export async function fetchPublicProfilesForMatching(
 }
 
 export async function signOutUser(): Promise<void> {
+  if (useAuthStore.getState().isDemoMode) {
+    demoSignOut();
+    return;
+  }
   const supabase = resolveAuthClient();
   if (supabase) {
     await supabase.auth.signOut();

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { Stack, router, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { KAMBAGO_COLORS } from '../constants/theme';
@@ -23,16 +24,19 @@ export default function RootLayout() {
 
     if (profile.role === 'driver' && inPassengerArea) {
       router.replace('/(driver)');
-    } else if (profile.role !== 'driver' && inDriverArea) {
+    } else if (profile.role === 'passenger' && inDriverArea) {
       router.replace('/(passenger)');
     }
   }, [profile, segments]);
+
+  const isWeb = Platform.OS === 'web';
 
   return (
     <>
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
+          headerShown: !isWeb,
           headerStyle: { backgroundColor: KAMBAGO_COLORS.primary },
           headerTintColor: '#FFFFFF',
           contentStyle: { backgroundColor: KAMBAGO_COLORS.background },

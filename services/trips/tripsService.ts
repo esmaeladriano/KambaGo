@@ -1,4 +1,30 @@
 import { getSupabaseClient } from '../supabase/client';
+import { useAuthStore } from '../../store/useAuthStore';
+import {
+  demoAcceptTripRequest,
+  demoCancelAcceptedRequest,
+  demoCancelMyTripRequest,
+  demoCancelTrip,
+  demoCompleteTrip,
+  demoCreateTrip,
+  demoFetchAcceptedTripVehicle,
+  demoFetchActiveRoutes,
+  demoFetchAvailableTrips,
+  demoFetchDriverTripPassengers,
+  demoFetchDriverTrips,
+  demoFetchMyTripRequests,
+  demoFetchPaidEarnings,
+  demoFetchPendingDriverPayments,
+  demoMarkBoarded,
+  demoMarkNoShow,
+  demoMarkPaymentPaid,
+  demoOpenBoarding,
+  demoRejectTripRequest,
+  demoRequestSharedTrip,
+  demoSetDriverAvailability,
+  demoSetTripEnRoute,
+  demoStartTrip,
+} from '../demo/demoService';
 
 export interface ActiveRoute {
   id: string;
@@ -88,6 +114,9 @@ export async function fetchActiveRoutes(): Promise<{
   routes: ActiveRoute[];
   message?: string;
 }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoFetchActiveRoutes();
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return { ok: false, routes: [], message: 'Supabase não configurado.' };
@@ -124,6 +153,9 @@ export async function fetchAvailableTrips(
   trips: AvailableTrip[];
   message?: string;
 }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoFetchAvailableTrips(params);
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return { ok: false, trips: [], message: 'Supabase não configurado.' };
@@ -162,6 +194,9 @@ export async function requestSharedTrip(
   destinationName: string,
   seatsRequested = 1
 ): Promise<{ ok: boolean; message: string }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoRequestSharedTrip(tripId, destinationName, seatsRequested);
+  }
   const supabase = getSupabaseClient();
   if (!supabase) return { ok: false, message: 'Supabase não configurado.' };
 
@@ -178,6 +213,9 @@ export async function requestSharedTrip(
 export async function setDriverAvailability(
   available: boolean
 ): Promise<{ ok: boolean; message: string }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoSetDriverAvailability(available);
+  }
   const supabase = getSupabaseClient();
   if (!supabase) return { ok: false, message: 'Supabase não configurado.' };
   const { error } = await supabase.rpc('set_driver_availability', {
@@ -197,6 +235,9 @@ export async function createTrip(
   totalFareKz: number,
   seats: number
 ): Promise<{ ok: boolean; message: string }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoCreateTrip(routeId, departureAt, totalFareKz, seats);
+  }
   const supabase = getSupabaseClient();
   if (!supabase) return { ok: false, message: 'Supabase não configurado.' };
   if (!routeId || !departureAt) {
@@ -237,6 +278,9 @@ export async function fetchDriverTrips(): Promise<{
   trips: DriverTripRow[];
   message?: string;
 }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoFetchDriverTrips();
+  }
   const supabase = getSupabaseClient();
   if (!supabase) return { ok: false, trips: [], message: 'Supabase não configurado.' };
   const { data, error } = await supabase
@@ -271,6 +315,9 @@ export async function fetchAcceptedTripVehicle(
   vehicle: AcceptedTripVehicle | null;
   message?: string;
 }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoFetchAcceptedTripVehicle(tripId);
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return { ok: false, vehicle: null, message: 'Supabase não configurado.' };
@@ -293,6 +340,9 @@ export async function fetchDriverTripPassengers(
   message?: string;
 }> {
   if (tripIds.length === 0) return { ok: true, passengers: [] };
+  if (useAuthStore.getState().isDemoMode) {
+    return demoFetchDriverTripPassengers(tripIds);
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return { ok: false, passengers: [], message: 'Supabase não configurado.' };
@@ -320,18 +370,24 @@ async function callTripRpc(
 }
 
 export function startTrip(tripId: string) {
+  if (useAuthStore.getState().isDemoMode) return Promise.resolve(demoStartTrip(tripId));
   return callTripRpc('start_trip', { p_trip_id: tripId }, 'Viagem iniciada.');
 }
 
 export function setTripEnRoute(tripId: string) {
+  if (useAuthStore.getState().isDemoMode) return Promise.resolve(demoSetTripEnRoute(tripId));
   return callTripRpc('set_trip_en_route', { p_trip_id: tripId }, 'Viagem marcada como a caminho.');
 }
 
 export function openBoarding(tripId: string) {
+  if (useAuthStore.getState().isDemoMode) return Promise.resolve(demoOpenBoarding(tripId));
   return callTripRpc('open_boarding', { p_trip_id: tripId }, 'Embarque aberto.');
 }
 
 export function markPassengerBoarded(tripId: string, passengerId: string) {
+  if (useAuthStore.getState().isDemoMode) {
+    return Promise.resolve(demoMarkBoarded(tripId, passengerId));
+  }
   return callTripRpc(
     'mark_boarded',
     { p_trip_id: tripId, p_passenger_id: passengerId },
@@ -340,6 +396,9 @@ export function markPassengerBoarded(tripId: string, passengerId: string) {
 }
 
 export function markPassengerNoShow(tripId: string, passengerId: string) {
+  if (useAuthStore.getState().isDemoMode) {
+    return Promise.resolve(demoMarkNoShow(tripId, passengerId));
+  }
   return callTripRpc(
     'mark_no_show',
     { p_trip_id: tripId, p_passenger_id: passengerId },
@@ -348,6 +407,7 @@ export function markPassengerNoShow(tripId: string, passengerId: string) {
 }
 
 export function completeTrip(tripId: string) {
+  if (useAuthStore.getState().isDemoMode) return Promise.resolve(demoCompleteTrip(tripId));
   return callTripRpc('complete_trip', { p_trip_id: tripId }, 'Viagem concluída.');
 }
 
@@ -355,6 +415,9 @@ export async function cancelTrip(
   tripId: string,
   reason: string
 ): Promise<{ ok: boolean; message: string }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoCancelTrip(tripId, reason);
+  }
   const supabase = getSupabaseClient();
   if (!supabase) return { ok: false, message: 'Supabase não configurado.' };
   if (!reason.trim()) return { ok: false, message: 'Indique o motivo do cancelamento.' };
@@ -368,6 +431,7 @@ export async function cancelTrip(
 }
 
 export function acceptTripRequest(requestId: string) {
+  if (useAuthStore.getState().isDemoMode) return Promise.resolve(demoAcceptTripRequest(requestId));
   return callTripRpc(
     'accept_trip_request',
     { p_request_id: requestId },
@@ -376,6 +440,7 @@ export function acceptTripRequest(requestId: string) {
 }
 
 export function rejectTripRequest(requestId: string) {
+  if (useAuthStore.getState().isDemoMode) return Promise.resolve(demoRejectTripRequest(requestId));
   return callTripRpc(
     'reject_trip_request',
     { p_request_id: requestId },
@@ -384,6 +449,7 @@ export function rejectTripRequest(requestId: string) {
 }
 
 export function cancelMyTripRequest(requestId: string) {
+  if (useAuthStore.getState().isDemoMode) return Promise.resolve(demoCancelMyTripRequest(requestId));
   return callTripRpc(
     'cancel_my_trip_request',
     { p_request_id: requestId },
@@ -392,6 +458,7 @@ export function cancelMyTripRequest(requestId: string) {
 }
 
 export function cancelAcceptedRequest(requestId: string) {
+  if (useAuthStore.getState().isDemoMode) return Promise.resolve(demoCancelAcceptedRequest(requestId));
   return callTripRpc(
     'cancel_accepted_request',
     { p_request_id: requestId },
@@ -417,6 +484,9 @@ export async function fetchMyTripRequests(): Promise<{
   requests: TripRequestRow[];
   message?: string;
 }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoFetchMyTripRequests();
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return { ok: false, requests: [], message: 'Supabase não configurado.' };
@@ -464,6 +534,9 @@ export async function fetchPaidEarnings(): Promise<{
   earnings: PaidEarnings;
   message?: string;
 }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoFetchPaidEarnings();
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return { ok: false, earnings: EMPTY_EARNINGS, message: 'Supabase não configurado.' };
@@ -507,6 +580,9 @@ export async function fetchPendingDriverPayments(): Promise<{
   payments: DriverPaymentRow[];
   message?: string;
 }> {
+  if (useAuthStore.getState().isDemoMode) {
+    return demoFetchPendingDriverPayments();
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return { ok: false, payments: [], message: 'Supabase não configurado.' };
@@ -523,6 +599,9 @@ export async function fetchPendingDriverPayments(): Promise<{
 }
 
 export function markPaymentPaid(paymentId: string) {
+  if (useAuthStore.getState().isDemoMode) {
+    return Promise.resolve(demoMarkPaymentPaid(paymentId));
+  }
   return callTripRpc(
     'mark_payment_paid',
     { p_payment_id: paymentId },

@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import type { UserProfile } from '../types/auth';
+import type { RideTierId } from '../constants/luandaCorridors';
 import { preferencesStorage } from '../services/supabase/deviceStorage';
+import { demoSignOut, getDemoCurrentProfileSync } from '../services/demo/demoService';
 
 export type Stage1Route =
   | 'welcome'
@@ -12,6 +14,13 @@ export type Stage1Route =
   | 'profile'
   | 'legal';
 
+export interface QuickQuoteSelection {
+  originId: string;
+  destinationId: string;
+  seats: number;
+  tierId: RideTierId;
+}
+
 interface AuthState {
   currentRoute: Stage1Route;
   onboardingStep: number;
@@ -19,6 +28,8 @@ interface AuthState {
   profile: UserProfile | null;
   dataSaverEnabled: boolean;
   preferencesHydrated: boolean;
+  isDemoMode: boolean;
+  quickQuote: QuickQuoteSelection;
   statusBanner: {
     kind: 'info' | 'warning' | 'error' | 'success';
     message: string;
@@ -28,6 +39,8 @@ interface AuthState {
   setPendingVerificationEmail: (email: string) => void;
   clearPendingVerificationEmail: () => void;
   setProfile: (profile: UserProfile | null) => void;
+  setDemoMode: (enabled: boolean) => void;
+  setQuickQuote: (patch: Partial<QuickQuoteSelection>) => void;
   hydratePreferences: () => Promise<void>;
   hydratePendingVerificationEmail: () => Promise<void>;
   setDataSaverEnabled: (enabled: boolean) => void;
@@ -37,14 +50,36 @@ interface AuthState {
 
 const STORAGE_KEY_DATA_SAVER = 'kambago_data_saver';
 const STORAGE_KEY_PENDING_EMAIL = 'kambago_pending_verification_email';
+const STORAGE_KEY_DEMO_MODE = 'kambago_demo_mode';
+
+function readInitialWebDemoFlag(): boolean {
+  try {
+    if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+      return window.localStorage.getItem(STORAGE_KEY_DEMO_MODE) === 'true';
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return false;
+}
+
+const initialWebDemoMode = readInitialWebDemoFlag();
+const initialWebDemoProfile = initialWebDemoMode ? getDemoCurrentProfileSync() : null;
 
 export const useAuthStore = create<AuthState>((set) => ({
   currentRoute: 'welcome',
   onboardingStep: 0,
   pendingVerificationEmail: '',
-  profile: null,
-  dataSaverEnabled: false,
+  profile: initialWebDemoProfile,
+  dataSaverEnabled: initialWebDemoProfile?.dataSaverEnabled ?? false,
   preferencesHydrated: false,
+  isDemoMode: initialWebDemoMode,
+  quickQuote: {
+    originId: 'zango',
+    destinationId: 'mutamba',
+    seats: 1,
+    tierId: 'partilhada',
+  },
   statusBanner: null,
   setRoute: (currentRoute) => set({ currentRoute, statusBanner: null }),
   setOnboardingStep: (onboardingStep) => set({ onboardingStep }),
@@ -61,14 +96,45 @@ export const useAuthStore = create<AuthState>((set) => ({
       profile,
       dataSaverEnabled: profile ? profile.dataSaverEnabled : state.dataSaverEnabled,
     })),
-  hydratePreferences: async () => {
-    const raw = await preferencesStorage.getItem(STORAGE_KEY_DATA_SAVER);
+  setDemoMode: (isDemoMode) => {
+    void preferencesStorage.setItem(STORAGE_KEY_DEMO_MODE, String(isDemoMode));
+    if (!isDemoMode) {
+      demoSignOut();
+      set((state) => ({
+        isDemoMode: false,
+        profile: state.profile?.id.startsWith('demo-') ? null : state.profile,
+      }));
+      return;
+    }
+    const restoredDemoProfile = getDemoCurrentProfileSync();
     set((state) => ({
-      preferencesHydrated: true,
-      dataSaverEnabled: state.profile
-        ? state.profile.dataSaverEnabled
-        : raw === 'true',
+      isDemoMode: true,
+      profile: state.profile ?? restoredDemoProfile,
     }));
+  },
+  setQuickQuote: (patch) =>
+    set((state) => ({
+      quickQuote: { ...state.quickQuote, ...patch },
+    })),
+  hydratePreferences: async () => {
+    const [rawDataSaver, rawDemoMode] = await Promise.all([
+      preferencesStorage.getItem(STORAGE_KEY_DATA_SAVER),
+      preferencesStorage.getItem(STORAGE_KEY_DEMO_MODE),
+    ]);
+    const restoredDemoMode = rawDemoMode === 'true';
+    set((state) => {
+      const nextDemoMode = restoredDemoMode || state.isDemoMode;
+      const nextProfile =
+        state.profile ?? (nextDemoMode ? getDemoCurrentProfileSync() : null);
+      return {
+        preferencesHydrated: true,
+        dataSaverEnabled: nextProfile
+          ? nextProfile.dataSaverEnabled
+          : rawDataSaver === 'true',
+        isDemoMode: nextDemoMode,
+        profile: nextProfile,
+      };
+    });
   },
   hydratePendingVerificationEmail: async () => {
     const email = await preferencesStorage.getItem(STORAGE_KEY_PENDING_EMAIL);

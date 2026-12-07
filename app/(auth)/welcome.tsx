@@ -1,12 +1,17 @@
-import { View, Text, Pressable, StyleSheet, Image } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Image, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { KAMBAGO_COLORS } from '../../constants/theme';
 import { ptAO } from '../../locales/pt-AO';
 import { getIntegrationReadiness } from '../../services/supabase/client';
+import LuandaLandingWeb from '../../components/web/LuandaLandingWeb';
 
 export default function WelcomeScreen() {
   const router = useRouter();
   const readiness = getIntegrationReadiness();
+
+  if (Platform.OS === 'web') {
+    return <LuandaLandingWeb />;
+  }
 
   return (
     <View style={styles.container}>

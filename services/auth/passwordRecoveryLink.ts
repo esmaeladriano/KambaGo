@@ -3,16 +3,29 @@ export type PasswordRecoveryLink = {
   refreshToken?: string;
   code?: string;
   type?: string;
+  demoEmail?: string;
 };
+
+function isSupportedResetProtocol(url: URL): boolean {
+  if (url.protocol === 'kambago:') {
+    return (
+      (url.hostname === 'reset-password' && ['', '/'].includes(url.pathname)) ||
+      (url.hostname === '' && url.pathname === '/reset-password')
+    );
+  }
+
+  if (url.protocol === 'http:' || url.protocol === 'https:') {
+    const cleanPath = url.pathname.replace(/\/+$/, '');
+    return cleanPath === '/reset-password' || cleanPath === '/(auth)/reset-password';
+  }
+
+  return false;
+}
 
 export function parsePasswordRecoveryLink(rawUrl: string): PasswordRecoveryLink | null {
   try {
     const url = new URL(rawUrl);
-    const isResetRoute =
-      url.protocol === 'kambago:' &&
-      ((url.hostname === 'reset-password' && ['', '/'].includes(url.pathname)) ||
-        (url.hostname === '' && url.pathname === '/reset-password'));
-    if (!isResetRoute) return null;
+    if (!isSupportedResetProtocol(url)) return null;
 
     const params = new URLSearchParams(url.searchParams);
     for (const [key, value] of new URLSearchParams(url.hash.slice(1))) {
@@ -28,8 +41,9 @@ export function parsePasswordRecoveryLink(rawUrl: string): PasswordRecoveryLink 
       return { accessToken, refreshToken, type };
     }
 
+    const demoEmail = params.get('email') ?? undefined;
     const code = params.get('code') ?? undefined;
-    return code ? { code, type } : null;
+    return code ? { code, type, ...(demoEmail ? { demoEmail } : {}) } : null;
   } catch {
     return null;
   }

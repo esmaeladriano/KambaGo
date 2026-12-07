@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import * as Location from 'expo-location';
+import { useRouter } from 'expo-router';
 import { KAMBAGO_COLORS } from '../../constants/theme';
 import { useAuthStore } from '../../store/useAuthStore';
 import {
@@ -21,7 +24,9 @@ import {
 } from '../../services/trips/tripsService';
 import { getIntegrationReadiness } from '../../services/supabase/client';
 import PassengerMap, { type PassengerMapRegion } from '../../components/PassengerMap';
+import WebPortalShell from '../../components/web/WebPortalShell';
 import { formatKz } from '../../utils/accountState';
+import { LUANDA_ZONES } from '../../constants/luandaCorridors';
 
 const LUANDA_REGION: PassengerMapRegion = {
   latitude: -8.8383,
@@ -30,8 +35,22 @@ const LUANDA_REGION: PassengerMapRegion = {
   longitudeDelta: 0.08,
 };
 
+function normalizeZoneId(name: string | undefined, fallback: string): string {
+  if (!name) return fallback;
+  const normalized = name.trim().toLowerCase();
+  const match = LUANDA_ZONES.find(
+    (z) => z.name.toLowerCase() === normalized || z.id === normalized
+  );
+  return match?.id ?? fallback;
+}
+
 export default function PassengerHomeScreen() {
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isWideWeb = Platform.OS === 'web' && width >= 880;
   const profile = useAuthStore((state) => state.profile);
+  const quickQuote = useAuthStore((state) => state.quickQuote);
+  const isDemoMode = useAuthStore((state) => state.isDemoMode);
   const readiness = getIntegrationReadiness();
   const [region, setRegion] = useState<PassengerMapRegion>(LUANDA_REGION);
   const [hasCurrentLocation, setHasCurrentLocation] = useState(false);
@@ -42,7 +61,7 @@ export default function PassengerHomeScreen() {
   const [feedback, setFeedback] = useState('');
   const [routesLoading, setRoutesLoading] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [seatsToRequest, setSeatsToRequest] = useState(1);
+  const [seatsToRequest, setSeatsToRequest] = useState(quickQuote.seats || 1);
 
   useEffect(() => {
     void (async () => {
@@ -50,34 +69,70 @@ export default function PassengerHomeScreen() {
       const routesResult = await fetchActiveRoutes();
       if (routesResult.ok) {
         setRoutes(routesResult.routes);
+        if (routesResult.routes.length > 0) {
+          const matched = routesResult.routes.find(
+            (r) =>
+              normalizeZoneId(r.origin_name, '') === quickQuote.originId &&
+              normalizeZoneId(r.destination_name, '') === quickQuote.destinationId
+          );
+          const defaultRoute = matched ?? routesResult.routes[0];
+          setSelectedRouteId((prev) => prev || defaultRoute.id);
+        }
       } else {
         setFeedback(routesResult.message ?? 'Não foi possível carregar os corredores.');
       }
       setRoutesLoading(false);
 
-      try {
-        const permission = await Location.requestForegroundPermissionsAsync();
-        if (permission.status !== 'granted') {
-          setFeedback('A localização não está autorizada; use o corredor para pesquisar.');
-          return;
+      if (Platform.OS !== 'web') {
+        try {
+          const permission = await Location.requestForegroundPermissionsAsync();
+          if (permission.status !== 'granted') {
+            setFeedback('A localização não está autorizada; use o corredor para pesquisar.');
+            return;
+          }
+          const location = await Location.getCurrentPositionAsync({});
+          setRegion({
+            latitude: location.coords.latitude,
+            longitude: location.coords.longitude,
+            latitudeDelta: 0.04,
+            longitudeDelta: 0.04,
+          });
+          setHasCurrentLocation(true);
+        } catch (error) {
+          setFeedback(
+            error instanceof Error
+              ? `Não foi possível obter a localização: ${error.message}`
+              : 'Não foi possível obter a localização.'
+          );
         }
-        const location = await Location.getCurrentPositionAsync({});
-        setRegion({
-          latitude: location.coords.latitude,
-          longitude: location.coords.longitude,
-          latitudeDelta: 0.04,
-          longitudeDelta: 0.04,
-        });
-        setHasCurrentLocation(true);
-      } catch (error) {
-        setFeedback(
-          error instanceof Error
-            ? `Não foi possível obter a localização: ${error.message}`
-            : 'Não foi possível obter a localização.'
-        );
       }
     })();
-  }, []);
+  }, [quickQuote.destinationId, quickQuote.originId]);
+
+  // Auto-load initial trips when demo mode routes are ready
+  useEffect(() => {
+    if (isDemoMode && selectedRouteId && trips.length === 0 && !loading) {
+      const dayRange = getLocalDayRange(departureDate);
+      if (dayRange) {
+        void fetchAvailableTrips({
+          routeId: selectedRouteId,
+          departureFrom: dayRange.from,
+          departureTo: dayRange.to,
+        }).then((res) => {
+          if (res.ok) setTrips(res.trips);
+        });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDemoMode, selectedRouteId]);
+
+  const selectedRoute = useMemo(
+    () => routes.find((r) => r.id === selectedRouteId),
+    [routes, selectedRouteId]
+  );
+
+  const mapOriginId = normalizeZoneId(selectedRoute?.origin_name, quickQuote.originId);
+  const mapDestinationId = normalizeZoneId(selectedRoute?.destination_name, quickQuote.destinationId);
 
   const searchTrips = async () => {
     const dayRange = getLocalDayRange(departureDate);
@@ -122,6 +177,159 @@ export default function PassengerHomeScreen() {
     }
   };
 
+  const searchAndTripsPanel = (
+    <ScrollView
+      style={Platform.OS === 'web' ? styles.webPanel : styles.panel}
+      contentContainerStyle={styles.panelContent}
+    >
+      {profile?.accountStatus === 'suspensa' && (
+        <View style={styles.alertBanner}>
+          <Text style={styles.alertText}>
+            A tua conta está suspensa. Operações de mobilidade encontram-se bloqueadas.
+          </Text>
+        </View>
+      )}
+
+      <View style={styles.searchCard}>
+        <Text style={styles.sectionLabel}>Corredor em Luanda</Text>
+        {routesLoading ? (
+          <Text style={styles.feedback}>A carregar corredores...</Text>
+        ) : routes.length === 0 ? (
+          <Text style={styles.feedback}>Não existem corredores activos disponíveis.</Text>
+        ) : (
+          <View style={styles.routeList}>
+            {routes.map((route) => (
+              <Pressable
+                key={route.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedRouteId === route.id }}
+                style={[
+                  styles.routeOption,
+                  selectedRouteId === route.id && styles.routeOptionSelected,
+                ]}
+                onPress={() => setSelectedRouteId(route.id)}
+              >
+                <Text
+                  style={[
+                    styles.routeOptionText,
+                    selectedRouteId === route.id && styles.routeOptionTextSelected,
+                  ]}
+                >
+                  {route.origin_name} → {route.destination_name}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        <Text style={styles.sectionLabel}>Data da partida (AAAA-MM-DD)</Text>
+        <TextInput
+          style={styles.locationInput}
+          value={departureDate}
+          onChangeText={setDepartureDate}
+          placeholder="2026-12-31"
+          autoCapitalize="none"
+          keyboardType="numbers-and-punctuation"
+        />
+      </View>
+
+      <View style={styles.seatsRow}>
+        <Text style={styles.seatsLabel}>Lugares:</Text>
+        <Pressable
+          style={styles.seatsButton}
+          onPress={() => setSeatsToRequest((s) => Math.max(1, s - 1))}
+          disabled={seatsToRequest <= 1}
+        >
+          <Text style={styles.seatsButtonText}>−</Text>
+        </Pressable>
+        <Text style={styles.seatsValue}>{seatsToRequest}</Text>
+        <Pressable
+          style={styles.seatsButton}
+          onPress={() => setSeatsToRequest((s) => Math.min(20, s + 1))}
+          disabled={seatsToRequest >= 20}
+        >
+          <Text style={styles.seatsButtonText}>+</Text>
+        </Pressable>
+      </View>
+
+      {feedback ? <Text style={styles.feedback}>{feedback}</Text> : null}
+      <Pressable
+        style={styles.button}
+        disabled={loading || routesLoading || !selectedRouteId}
+        onPress={() => void searchTrips()}
+      >
+        <Text style={styles.buttonText}>
+          {loading ? 'A procurar...' : 'Encontrar viagem'}
+        </Text>
+      </Pressable>
+
+      {trips.map((trip) => (
+        <View key={trip.id} style={styles.tripCard}>
+          <View style={styles.tripHeader}>
+            <Text style={styles.tripTitle}>
+              {trip.origin_name} → {trip.destination_name}
+            </Text>
+            <Text style={styles.tripPrice}>
+              {formatKz(trip.price_per_seat_kz)} / lugar
+            </Text>
+          </View>
+          <Text style={styles.tripMeta}>
+            Partida: {new Date(trip.departure_at).toLocaleString('pt-AO')}
+          </Text>
+          <Text style={styles.tripMeta}>
+            {trip.available_seats} lugar(es) disponível(is)
+          </Text>
+          {trip.driver_name && (
+            <Text style={styles.tripDriver}>
+              Motorista: {trip.driver_name}
+              {trip.vehicle_brand ? ` · ${trip.vehicle_brand}` : ''}
+            </Text>
+          )}
+          <View style={styles.tripActions}>
+            <Text style={styles.seatsHint}>
+              Máximo disponível: {trip.available_seats}
+            </Text>
+            <Pressable
+              style={styles.requestButton}
+              onPress={() => void requestTrip(trip)}
+              disabled={seatsToRequest > trip.available_seats}
+            >
+              <Text style={styles.requestText}>Solicitar</Text>
+            </Pressable>
+          </View>
+        </View>
+      ))}
+
+      {Platform.OS === 'web' && (
+        <Pressable style={styles.tripsShortcut} onPress={() => router.push('/(passenger)/trips')}>
+          <Text style={styles.tripsShortcutText}>Ver as minhas viagens e reservas →</Text>
+        </Pressable>
+      )}
+    </ScrollView>
+  );
+
+  if (Platform.OS === 'web') {
+    return (
+      <WebPortalShell
+        sectionTitle={`Olá, ${profile?.fullName ?? 'passageiro'}`}
+        subtitle="Para onde vamos hoje? Escolhe o teu corredor em Luanda e reserva lugares com tarifa fixa em Kz."
+      >
+        <View style={[styles.webLayout, isWideWeb && styles.webLayoutRow]}>
+          <View style={isWideWeb ? styles.webLeftCol : styles.webFullCol}>
+            {searchAndTripsPanel}
+          </View>
+          <View style={isWideWeb ? styles.webRightCol : styles.webMapCompact}>
+            <PassengerMap
+              region={region}
+              showMarker={hasCurrentLocation && Boolean(profile)}
+              originId={mapOriginId}
+              destinationId={mapDestinationId}
+            />
+          </View>
+        </View>
+      </WebPortalShell>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -141,118 +349,7 @@ export default function PassengerHomeScreen() {
         )}
       </View>
 
-      <ScrollView style={styles.panel} contentContainerStyle={styles.panelContent}>
-        <View style={styles.searchCard}>
-          <Text style={styles.sectionLabel}>Corredor</Text>
-          {routesLoading ? (
-            <Text style={styles.feedback}>A carregar corredores...</Text>
-          ) : routes.length === 0 ? (
-            <Text style={styles.feedback}>Não existem corredores activos disponíveis.</Text>
-          ) : (
-            <View style={styles.routeList}>
-              {routes.map((route) => (
-                <Pressable
-                  key={route.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: selectedRouteId === route.id }}
-                  style={[
-                    styles.routeOption,
-                    selectedRouteId === route.id && styles.routeOptionSelected,
-                  ]}
-                  onPress={() => setSelectedRouteId(route.id)}
-                >
-                  <Text
-                    style={[
-                      styles.routeOptionText,
-                      selectedRouteId === route.id && styles.routeOptionTextSelected,
-                    ]}
-                  >
-                    {route.origin_name} → {route.destination_name}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
-          <Text style={styles.sectionLabel}>Data da partida (AAAA-MM-DD)</Text>
-          <TextInput
-            style={styles.locationInput}
-            value={departureDate}
-            onChangeText={setDepartureDate}
-            placeholder="2026-12-31"
-            autoCapitalize="none"
-            keyboardType="numbers-and-punctuation"
-          />
-        </View>
-
-        <View style={styles.seatsRow}>
-          <Text style={styles.seatsLabel}>Lugares:</Text>
-          <Pressable
-            style={styles.seatsButton}
-            onPress={() => setSeatsToRequest((s) => Math.max(1, s - 1))}
-            disabled={seatsToRequest <= 1}
-          >
-            <Text style={styles.seatsButtonText}>−</Text>
-          </Pressable>
-          <Text style={styles.seatsValue}>{seatsToRequest}</Text>
-          <Pressable
-            style={styles.seatsButton}
-            onPress={() => setSeatsToRequest((s) => Math.min(20, s + 1))}
-            disabled={seatsToRequest >= 20}
-          >
-            <Text style={styles.seatsButtonText}>+</Text>
-          </Pressable>
-        </View>
-
-        {feedback ? <Text style={styles.feedback}>{feedback}</Text> : null}
-        <Pressable
-          style={styles.button}
-          disabled={loading || routesLoading || !selectedRouteId}
-          onPress={() => void searchTrips()}
-        >
-          <Text style={styles.buttonText}>
-            {loading ? 'A procurar...' : 'Encontrar viagem'}
-          </Text>
-        </Pressable>
-
-        {trips.map((trip) => {
-          return (
-            <View key={trip.id} style={styles.tripCard}>
-              <View style={styles.tripHeader}>
-                <Text style={styles.tripTitle}>
-                  {trip.origin_name} → {trip.destination_name}
-                </Text>
-                <Text style={styles.tripPrice}>
-                  {formatKz(trip.price_per_seat_kz)} / lugar
-                </Text>
-              </View>
-              <Text style={styles.tripMeta}>
-                Partida: {new Date(trip.departure_at).toLocaleString('pt-AO')}
-              </Text>
-              <Text style={styles.tripMeta}>
-                {trip.available_seats} lugar(es) disponível(is)
-              </Text>
-              {trip.driver_name && (
-                <Text style={styles.tripDriver}>
-                  Motorista: {trip.driver_name}
-                  {trip.vehicle_brand ? ` · ${trip.vehicle_brand}` : ''}
-                </Text>
-              )}
-              <View style={styles.tripActions}>
-                <Text style={styles.seatsHint}>
-                  Máximo disponível: {trip.available_seats}
-                </Text>
-                <Pressable
-                  style={styles.requestButton}
-                  onPress={() => void requestTrip(trip)}
-                  disabled={seatsToRequest > trip.available_seats}
-                >
-                  <Text style={styles.requestText}>Solicitar</Text>
-                </Pressable>
-              </View>
-            </View>
-          );
-        })}
-      </ScrollView>
+      {searchAndTripsPanel}
     </View>
   );
 }
@@ -266,7 +363,22 @@ const styles = StyleSheet.create({
   mapPending: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: KAMBAGO_COLORS.surfaceMuted, padding: 24 },
   mapPendingText: { color: KAMBAGO_COLORS.warning, textAlign: 'center', lineHeight: 20, fontWeight: '700' },
   panel: { flex: 1, backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -16 },
-  panelContent: { padding: 20, gap: 10 },
+  webPanel: { backgroundColor: '#FFFFFF', borderRadius: 20, borderWidth: 1, borderColor: KAMBAGO_COLORS.border },
+  panelContent: { padding: 20, gap: 12 },
+  webLayout: { gap: 20 },
+  webLayoutRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  webLeftCol: { flex: 1, minWidth: 340 },
+  webFullCol: { width: '100%' },
+  webRightCol: { flex: 1, minHeight: 500 },
+  webMapCompact: { width: '100%', minHeight: 340 },
+  alertBanner: {
+    backgroundColor: KAMBAGO_COLORS.dangerSurface,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  alertText: { color: KAMBAGO_COLORS.danger, fontSize: 13, fontWeight: '700' },
   searchCard: {
     borderWidth: 1,
     borderColor: KAMBAGO_COLORS.border,
@@ -289,7 +401,14 @@ const styles = StyleSheet.create({
   },
   routeOptionText: { color: KAMBAGO_COLORS.textSecondary, fontWeight: '600' },
   routeOptionTextSelected: { color: KAMBAGO_COLORS.primaryDark },
-  locationInput: { minHeight: 44, paddingHorizontal: 12, color: KAMBAGO_COLORS.textPrimary },
+  locationInput: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: KAMBAGO_COLORS.border,
+    borderRadius: 10,
+    color: KAMBAGO_COLORS.textPrimary,
+  },
   seatsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -313,10 +432,10 @@ const styles = StyleSheet.create({
   seatsButtonText: { color: KAMBAGO_COLORS.textPrimary, fontWeight: '800', fontSize: 16 },
   seatsValue: { color: KAMBAGO_COLORS.textPrimary, fontWeight: '800', fontSize: 16, marginHorizontal: 4 },
   feedback: { color: KAMBAGO_COLORS.textSecondary, lineHeight: 20 },
-  button: { backgroundColor: KAMBAGO_COLORS.accent, borderRadius: 14, paddingVertical: 16, alignItems: 'center' },
-  buttonText: { color: KAMBAGO_COLORS.textPrimary, fontWeight: '800', fontSize: 16 },
+  button: { backgroundColor: KAMBAGO_COLORS.primary, borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
+  buttonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
   tripCard: { borderWidth: 1, borderColor: KAMBAGO_COLORS.border, borderRadius: 14, padding: 14, gap: 8, backgroundColor: '#FFFFFF' },
-  tripHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  tripHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
   tripTitle: { color: KAMBAGO_COLORS.textPrimary, fontWeight: '700', fontSize: 16 },
   tripPrice: { color: KAMBAGO_COLORS.primaryDark, fontWeight: '800', fontSize: 16 },
   tripMeta: { color: KAMBAGO_COLORS.textSecondary, fontSize: 14 },
@@ -325,4 +444,6 @@ const styles = StyleSheet.create({
   seatsHint: { color: KAMBAGO_COLORS.textSecondary, fontSize: 12 },
   requestButton: { backgroundColor: KAMBAGO_COLORS.primaryDark, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 10 },
   requestText: { color: '#FFFFFF', fontWeight: '700' },
+  tripsShortcut: { paddingVertical: 10, alignItems: 'center' },
+  tripsShortcutText: { color: KAMBAGO_COLORS.primaryDark, fontWeight: '700', fontSize: 14 },
 });

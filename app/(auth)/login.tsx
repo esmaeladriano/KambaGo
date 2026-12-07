@@ -8,127 +8,199 @@ import { ptAO } from '../../locales/pt-AO';
 import { loginSchema, type LoginFormValues } from '../../utils/validation';
 import { loginUser } from '../../services/auth/authService';
 import { useAuthStore } from '../../store/useAuthStore';
+import WebAuthShell from '../../components/web/WebAuthShell';
 
 export default function LoginScreen() {
   const router = useRouter();
   const setProfile = useAuthStore((s) => s.setProfile);
+  const isDemoMode = useAuthStore((s) => s.isDemoMode);
+  const setDemoMode = useAuthStore((s) => s.setDemoMode);
   const setPendingVerificationEmail = useAuthStore((s) => s.setPendingVerificationEmail);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const {
     control,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   });
 
+  const navigateByProfile = (role: 'passenger' | 'driver' | 'admin') => {
+    if (role === 'admin') {
+      router.replace('/admin');
+    } else if (role === 'driver') {
+      router.replace('/(driver)');
+    } else {
+      router.replace('/(passenger)');
+    }
+  };
+
   const onSubmit = async (values: LoginFormValues) => {
     const res = await loginUser(values);
     if (res.requiresEmailVerification) {
       setFeedback('Ainda precisas de confirmar o teu e-mail.');
-      setPendingVerificationEmail(values.email.trim().toLowerCase());
+      const targetEmail = res.data?.email ?? values.email.trim().toLowerCase();
+      setPendingVerificationEmail(targetEmail);
       router.push({
         pathname: '/(auth)/verify-email',
-        params: { email: values.email.trim().toLowerCase() },
+        params: { email: targetEmail },
       });
-    } else if (/network|fetch/i.test(res.message)) {
-      setFeedback('Sem ligação à internet. Verifica a tua conexão.');
-    } else if (res.status === 'error') {
-      setFeedback('Não foi possível iniciar sessão. Verifica os teus dados.');
-    } else {
-      setFeedback(res.message);
+      return;
     }
-    if (res.ok && res.data) {
+
+    if (!res.ok) {
+      if (/network|fetch/i.test(res.message)) {
+        setFeedback('Sem ligação à internet. Verifica a tua conexão.');
+      } else {
+        setFeedback(res.message || 'Não foi possível iniciar sessão. Verifica os teus dados.');
+      }
+      return;
+    }
+
+    if (res.data) {
+      if (res.data.accountStatus === 'suspensa') {
+        setFeedback(ptAO.auth.feedback.emailVerifyAccountSuspended);
+      }
       setProfile(res.data);
-      router.replace(res.data.role === 'driver' ? '/(driver)' : '/(passenger)');
-    } else if (res.requiresEmailVerification && res.data) {
-      // Email não confirmado: redireciona para verificação com o e-mail da conta
-      const emailParam = res.data.email ? `?email=${encodeURIComponent(res.data.email)}` : '';
-      router.push(`/auth/verify-email${emailParam}`);
+      navigateByProfile(res.data.role);
     }
   };
 
+  const fillAndSubmitDemo = async (email: string) => {
+    setDemoMode(true);
+    setValue('email', email);
+    setValue('password', 'Password123');
+    setFeedback(null);
+  };
+
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Image
-        source={require('../../assets/images/kambago-logo.png')}
-        style={styles.logo}
-        resizeMode="contain"
-      />
-      <Text style={styles.title}>{ptAO.auth.loginTitle}</Text>
-      <Text style={styles.subtitle}>{ptAO.auth.loginSubtitle}</Text>
-      {feedback && <Text style={styles.feedback}>{feedback}</Text>}
+    <WebAuthShell>
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <Image
+          source={require('../../assets/images/kambago-logo.png')}
+          style={styles.logo}
+          resizeMode="contain"
+        />
+        <Text style={styles.title}>{ptAO.auth.loginTitle}</Text>
+        <Text style={styles.subtitle}>{ptAO.auth.loginSubtitle}</Text>
+        {feedback && <Text style={styles.feedback}>{feedback}</Text>}
 
-      <Controller
-        control={control}
-        name="email"
-        render={({ field: { onChange, value } }) => (
-          <TextInput
-            style={styles.input}
-            placeholder={ptAO.auth.fields.emailPlaceholder}
-            value={value}
-            onChangeText={onChange}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-        )}
-      />
-      {errors.email && <Text style={styles.error}>{errors.email.message}</Text>}
-
-      <Controller
-        control={control}
-        name="password"
-        render={({ field: { onChange, value } }) => (
-          <View style={styles.passwordRow}>
-            <TextInput
-              style={[styles.input, styles.passwordInput]}
-              placeholder={ptAO.auth.fields.passwordPlaceholder}
-              value={value}
-              onChangeText={onChange}
-              secureTextEntry={!showPassword}
-            />
-            <Pressable
-              accessibilityRole="button"
-              style={styles.passwordToggle}
-              onPress={() => setShowPassword((visible) => !visible)}
-            >
-              <Text style={styles.passwordToggleText}>
-                {showPassword ? 'Ocultar' : 'Mostrar'}
-              </Text>
-            </Pressable>
+        {isDemoMode && (
+          <View style={styles.demoBox}>
+            <Text style={styles.demoTitle}>Contas de demonstração (senha: Password123)</Text>
+            <View style={styles.demoChips}>
+              {[
+                { label: 'Passageiro', email: 'passageiro@kambago.ao' },
+                { label: 'Motorista', email: 'motorista@kambago.ao' },
+                { label: 'Admin', email: 'admin@kambago.ao' },
+                { label: 'Motorista Pendente', email: 'motorista.pendente@kambago.ao' },
+              ].map((preset) => (
+                <Pressable
+                  key={preset.email}
+                  style={styles.demoChip}
+                  onPress={() => void fillAndSubmitDemo(preset.email)}
+                >
+                  <Text style={styles.demoChipText}>{preset.label}</Text>
+                </Pressable>
+              ))}
+            </View>
           </View>
         )}
-      />
-      {errors.password && <Text style={styles.error}>{errors.password.message}</Text>}
 
-      <Pressable
-        style={styles.button}
-        disabled={isSubmitting}
-        onPress={() => void handleSubmit(onSubmit)()}
-      >
-        <Text style={styles.buttonText}>{ptAO.auth.actions.submitLogin}</Text>
-      </Pressable>
+        <Controller
+          control={control}
+          name="email"
+          render={({ field: { onChange, value } }) => (
+            <TextInput
+              style={styles.input}
+              placeholder={ptAO.auth.fields.emailPlaceholder}
+              value={value}
+              onChangeText={onChange}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          )}
+        />
+        {errors.email && <Text style={styles.error}>{errors.email.message}</Text>}
 
-      <Pressable onPress={() => router.push('/(auth)/forgot-password')}>
-        <Text style={styles.link}>{ptAO.auth.actions.forgotLink}</Text>
-      </Pressable>
+        <Controller
+          control={control}
+          name="password"
+          render={({ field: { onChange, value } }) => (
+            <View style={styles.passwordRow}>
+              <TextInput
+                style={[styles.input, styles.passwordInput]}
+                placeholder={ptAO.auth.fields.passwordPlaceholder}
+                value={value}
+                onChangeText={onChange}
+                secureTextEntry={!showPassword}
+              />
+              <Pressable
+                accessibilityRole="button"
+                style={styles.passwordToggle}
+                onPress={() => setShowPassword((visible) => !visible)}
+              >
+                <Text style={styles.passwordToggleText}>
+                  {showPassword ? 'Ocultar' : 'Mostrar'}
+                </Text>
+              </Pressable>
+            </View>
+          )}
+        />
+        {errors.password && <Text style={styles.error}>{errors.password.message}</Text>}
 
-      <Pressable onPress={() => router.push('/(auth)/register')}>
-        <Text style={styles.link}>Ainda não tens conta? Criar conta</Text>
-      </Pressable>
-    </ScrollView>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.button}
+          disabled={isSubmitting}
+          onPress={() => void handleSubmit(onSubmit)()}
+        >
+          <Text style={styles.buttonText}>
+            {isSubmitting ? 'A entrar...' : ptAO.auth.actions.submitLogin}
+          </Text>
+        </Pressable>
+
+        <Pressable onPress={() => router.push('/(auth)/forgot-password')}>
+          <Text style={styles.link}>{ptAO.auth.actions.forgotLink}</Text>
+        </Pressable>
+
+        <Pressable onPress={() => router.push('/(auth)/register')}>
+          <Text style={styles.link}>Ainda não tens conta? Criar conta</Text>
+        </Pressable>
+      </ScrollView>
+    </WebAuthShell>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFFFFF' },
   content: { padding: 24, gap: 12, alignItems: 'stretch' },
-  logo: { width: 120, height: 120, alignSelf: 'center', marginBottom: 4 },
+  logo: { width: 96, height: 96, alignSelf: 'center', marginBottom: 4 },
   title: { fontSize: 28, fontWeight: '800', color: KAMBAGO_COLORS.textPrimary },
   subtitle: { fontSize: 15, color: KAMBAGO_COLORS.textSecondary, marginBottom: 8 },
+  demoBox: {
+    backgroundColor: KAMBAGO_COLORS.surfaceMuted,
+    borderWidth: 1,
+    borderColor: KAMBAGO_COLORS.border,
+    borderRadius: 12,
+    padding: 12,
+    gap: 8,
+  },
+  demoTitle: { fontSize: 12, fontWeight: '700', color: KAMBAGO_COLORS.textPrimary },
+  demoChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  demoChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: KAMBAGO_COLORS.border,
+  },
+  demoChipText: { fontSize: 12, fontWeight: '700', color: KAMBAGO_COLORS.primaryDark },
   input: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,

@@ -10,6 +10,8 @@
   "include": [
     "app/**/*.ts",
     "app/**/*.tsx",
+    "components/**/*.ts",
+    "components/**/*.tsx",
     "constants/**/*.ts",
     "locales/**/*.ts",
     "services/**/*.ts",
