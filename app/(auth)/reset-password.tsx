@@ -42,38 +42,42 @@ export default function ResetPasswordScreen() {
     }
 
     const processRecoveryUrl = async (rawUrl: string) => {
-      const link = parsePasswordRecoveryLink(rawUrl);
-      if (!link) {
-        if (mounted) setFeedback('Link inválido ou expirado.');
-        return;
-      }
-
-      if (link.code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(link.code);
-        if (error && mounted) setFeedback('Link inválido ou expirado.');
-        if (!error && link.type === 'recovery' && mounted) {
-          setHasRecoverySession(true);
-          setFeedback(null);
+      try {
+        const link = parsePasswordRecoveryLink(rawUrl);
+        if (!link) {
+          if (mounted) setFeedback('Link inválido ou expirado.');
+          return;
         }
-        return;
-      }
 
-      if (!link.accessToken || !link.refreshToken) {
-        if (mounted) setFeedback('Link inválido ou expirado.');
-        return;
-      }
-
-      const { error } = await supabase.auth.setSession({
-        access_token: link.accessToken,
-        refresh_token: link.refreshToken,
-      });
-      if (mounted) {
-        if (error) {
-          setFeedback('Link inválido ou expirado.');
-        } else {
-          setHasRecoverySession(true);
-          setFeedback(null);
+        if (link.code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(link.code);
+          if (error && mounted) setFeedback('Link inválido ou expirado.');
+          if (!error && link.type === 'recovery' && mounted) {
+            setHasRecoverySession(true);
+            setFeedback(null);
+          }
+          return;
         }
+
+        if (!link.accessToken || !link.refreshToken) {
+          if (mounted) setFeedback('Link inválido ou expirado.');
+          return;
+        }
+
+        const { error } = await supabase.auth.setSession({
+          access_token: link.accessToken,
+          refresh_token: link.refreshToken,
+        });
+        if (mounted) {
+          if (error) {
+            setFeedback('Link inválido ou expirado.');
+          } else {
+            setHasRecoverySession(true);
+            setFeedback(null);
+          }
+        }
+      } catch {
+        if (mounted) setFeedback('Não foi possível validar o link de recuperação.');
       }
     };
 

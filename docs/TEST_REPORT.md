@@ -8,7 +8,7 @@ apenas a stack local; nenhuma migration foi aplicada remotamente.
 | Verificação | Estado actual |
 |---|---|
 | TypeScript / `npm run lint` | **PASSOU** — `tsc --noEmit` |
-| Testes da app / `npm test` | **PASSOU** — 34/34 |
+| Testes da app / `npm test` | **PASSOU** — 37/37 |
 | Export Android / `npm run build:android` | **PASSOU** — bundle Android exportado |
 | Expo Doctor / verificação de dependências | **NÃO EXECUTADO** nesta fase |
 | Aplicação local das migrations 019–020 | **PASSOU** — Supabase CLI 3.5.0 |
