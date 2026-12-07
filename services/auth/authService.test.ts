@@ -343,6 +343,8 @@ test('registerUserWithClient normalizes email/phone and detects already-register
   const signUpArgs = (capturedCalls as { signUpArgs?: { email: string; options: { data: Record<string, unknown> } } }).signUpArgs;
   assert.equal(signUpArgs?.email, 'joana@kambago.ao');
   assert.equal(signUpArgs?.options.data.phone, '+244923111222');
+  assert.equal(signUpArgs?.options.data.accepted_legal_terms, true);
+  assert.equal('consent_terms_at' in (signUpArgs?.options.data ?? {}), false);
 
   const emailOnlyRes = await registerUserWithClient(okClient, {
     fullName: 'Joana Mateus',
@@ -369,6 +371,22 @@ test('registerUserWithClient normalizes email/phone and detects already-register
   assert.equal(dupRes.ok, false);
   assert.equal(dupRes.requiresEmailVerification, true);
   assert.equal(dupRes.message, ptAO.auth.feedback.emailAlreadyRegistered);
+});
+
+test('registerUserWithClient refuses signup when legal terms were not accepted', async () => {
+  const capturedCalls = { rpcNames: [] as string[] };
+  const result = await registerUserWithClient(makeMockSupabaseClient({ capturedCalls }), {
+    fullName: 'Joana Mateus',
+    phone: '+244923111222',
+    email: 'joana@kambago.ao',
+    password: 'password123',
+    role: 'passenger',
+    acceptedLegalTerms: false,
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 'validation_error');
+  assert.equal((capturedCalls as { signUpArgs?: unknown }).signUpArgs, undefined);
 });
 
 test('sendEmailAuthLinkWithClient sends email authentication link via Supabase auth.signInWithOtp', async () => {

@@ -93,8 +93,13 @@ export async function registerUserWithClient(
       message: ptAO.validation.emailInvalid,
     };
   }
-
-  const nowIso = new Date().toISOString();
+  if (!payload.acceptedLegalTerms) {
+    return {
+      ok: false,
+      status: 'validation_error',
+      message: ptAO.validation.required,
+    };
+  }
 
   const { data, error } = await supabase.auth.signUp({
     email: normalizedEmail,
@@ -102,10 +107,9 @@ export async function registerUserWithClient(
     options: {
       data: {
         full_name: payload.fullName.trim(),
-      phone: normalizedPhone,
+        phone: normalizedPhone,
         role: payload.role,
-        consent_terms_at: nowIso,
-        consent_privacy_at: nowIso,
+        accepted_legal_terms: true,
       },
     },
   });
@@ -575,7 +579,6 @@ export async function updateProfilePreferences(
   userId: string,
   updates: {
     fullName: string;
-    email?: string;
     dataSaverEnabled: boolean;
     inttRegistrationNumber?: string;
   }
@@ -593,7 +596,6 @@ export async function updateProfilePreferences(
     .from('profiles')
     .update({
       full_name: updates.fullName,
-      email: updates.email || null,
       data_saver_enabled: updates.dataSaverEnabled,
       intt_registration_number: updates.inttRegistrationNumber || null,
     })
@@ -639,7 +641,9 @@ export async function deleteMyAccount(): Promise<AuthActionResult> {
     return {
       ok: false,
       status: 'error',
-      message: error.message,
+      message: error.message.startsWith('A conta tem histórico de viagens, veículos ou pagamentos')
+        ? ptAO.profile.deleteAccount.historyBlocked
+        : error.message,
     };
   }
 

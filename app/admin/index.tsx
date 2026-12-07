@@ -22,6 +22,7 @@ import {
   rejectDriver,
   rejectVehicle,
   suspendAccount,
+  verifyDriverPhone,
   type AdminStats,
   type AdminTrip,
   type AdminUser,
@@ -96,8 +97,12 @@ export default function AdminScreen() {
     }
   };
 
-  const confirmAction = (title: string, action: () => void) => {
-    Alert.alert(title, 'Tem a certeza que deseja executar esta ação?', [
+  const confirmAction = (
+    title: string,
+    action: () => void,
+    message = 'Tem a certeza que deseja executar esta ação?'
+  ) => {
+    Alert.alert(title, message, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Confirmar', onPress: action, style: 'destructive' },
     ]);
@@ -157,7 +162,25 @@ export default function AdminScreen() {
         <View key={driver.id} style={styles.card}>
           <Text style={styles.name}>{driver.full_name}</Text>
           {driver.email ? <Text style={styles.body}>{driver.email}</Text> : null}
+          {driver.phone ? <Text style={styles.body}>{driver.phone}</Text> : null}
+          <Text style={styles.body}>
+            Telefone {driver.phone_verified ? 'verificado' : 'por verificar'} · Revisão: {driver.driver_review_status}
+          </Text>
           <View style={styles.row}>
+            {!driver.phone_verified ? (
+              <Pressable
+                style={styles.approve}
+                onPress={() =>
+                  confirmAction(
+                    'Verificar telefone',
+                    () => void act(() => verifyDriverPhone(driver.id)),
+                    'Confirma apenas depois de verificares manualmente o número do motorista fora da aplicação.'
+                  )
+                }
+              >
+                <Text style={styles.buttonText}>Verificar telefone</Text>
+              </Pressable>
+            ) : null}
             <Pressable style={styles.approve} onPress={() => void act(() => approveDriver(driver.id))}>
               <Text style={styles.buttonText}>Aprovar</Text>
             </Pressable>

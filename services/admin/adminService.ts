@@ -5,7 +5,10 @@ export interface PendingDriver {
   id: string;
   full_name: string;
   email: string | null;
+  phone: string | null;
+  phone_verified: boolean;
   account_status: string;
+  driver_review_status: string;
 }
 
 export interface PendingVehicle {
@@ -62,7 +65,7 @@ export async function fetchAdminQueue(): Promise<{
   const [driversResult, vehiclesResult] = await Promise.all([
     supabase
       .from('profiles')
-      .select('id,full_name,email,account_status')
+      .select('id,full_name,email,phone,phone_verified,account_status,driver_review_status')
       .eq('role', 'driver')
       .eq('account_status', 'pendente'),
     supabase
@@ -206,6 +209,15 @@ export async function approveDriver(id: string): Promise<{ ok: boolean; message:
   if (!supabase) return { ok: false, message: 'Supabase não configurado.' };
   const { error } = await supabase.rpc('approve_driver', { p_driver_id: id });
   return error ? { ok: false, message: error.message } : { ok: true, message: 'Motorista aprovado.' };
+}
+
+export async function verifyDriverPhone(id: string): Promise<{ ok: boolean; message: string }> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return { ok: false, message: 'Supabase não configurado.' };
+  const { error } = await supabase.rpc('verify_driver_phone_admin', { p_driver_id: id });
+  return error
+    ? { ok: false, message: error.message }
+    : { ok: true, message: 'Telefone do motorista verificado.' };
 }
 
 export async function rejectDriver(id: string, reason: string): Promise<{ ok: boolean; message: string }> {

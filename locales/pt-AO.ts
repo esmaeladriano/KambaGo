@@ -207,14 +207,16 @@ export const ptAO = {
     legalLink: 'Termos, Privacidade e Consentimentos',
     deleteAccount: {
       title: 'Eliminar conta',
-      subtitle: 'Remove os teus dados pessoais e revoga consentimentos.',
+      subtitle: 'Elimina a conta apenas quando não existem registos de mobilidade associados.',
       warning:
-        'Esta ação elimina o teu perfil e historial pessoal, mantendo apenas registos obrigatórios anonimizados para integridade financeira.',
+        'Para preservar o histórico de viagens, veículos e pagamentos, a eliminação fica bloqueada quando existem registos associados. Contacta o suporte para revisão.',
       confirmLabel: 'Escreve ELIMINAR para confirmar',
       confirmKeyword: 'ELIMINAR',
       cta: 'Eliminar a minha conta',
       pendingConfig:
         'A exclusão definitiva requer ligação ativa ao servidor Supabase.',
+      historyBlocked:
+        'A conta tem histórico de viagens, veículos ou pagamentos que deve ser preservado; contacte o suporte para revisão.',
     },
   },
   legal: {
@@ -235,7 +237,7 @@ export const ptAO = {
       },
       {
         title: '4. Direito de exclusão',
-        body: 'Podes solicitar a eliminação da tua conta diretamente na área de Perfil a qualquer momento.',
+        body: 'Podes solicitar a eliminação da conta na área de Perfil. Quando existem registos de viagens, veículos ou pagamentos, a eliminação é bloqueada para preservar o histórico e o pedido deve ser revisto pelo suporte.',
       },
     ],
   },
