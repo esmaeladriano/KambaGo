@@ -7,7 +7,8 @@
     "scheme": "kambago",
     "platforms": [
       "android",
-      "ios"
+      "ios",
+      "web"
     ],
     "userInterfaceStyle": "light",
     "icon": "./assets/images/icon.png",
