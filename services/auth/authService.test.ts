@@ -17,6 +17,7 @@ import {
   fetchPublicProfilesForMatching,
   updateProfilePreferences,
   deleteMyAccount,
+  deleteMyAccountWithClient,
   signOutUser,
   mapDbProfileToUserProfile,
 } from './authService';
@@ -63,6 +64,9 @@ function makeMockSupabaseClient(options: {
   resetPasswordCalled?: boolean;
   updateUserError?: string;
   updateUserCalled?: boolean;
+  deleteRpcError?: string;
+  signOutError?: string;
+  signOutCalled?: boolean;
   capturedCalls?: {
     signUpArgs?: unknown;
     signInArgs?: unknown;
@@ -71,6 +75,7 @@ function makeMockSupabaseClient(options: {
     verifyOtpArgs?: unknown;
     resetPasswordArgs?: unknown;
     updateUserArgs?: unknown;
+    signOutArgs?: unknown;
     rpcNames: string[];
   };
 }) {
@@ -158,6 +163,15 @@ function makeMockSupabaseClient(options: {
           error: options.updateUserError ? { message: options.updateUserError } : null,
         };
       },
+      signOut: async (args: unknown) => {
+        if (options.capturedCalls) {
+          options.capturedCalls.signOutArgs = args;
+        }
+        options.signOutCalled = true;
+        return {
+          error: options.signOutError ? { message: options.signOutError } : null,
+        };
+      },
       getUser: async () => ({
         data: { user: { id: 'user-1' } },
         error: null,
@@ -165,6 +179,12 @@ function makeMockSupabaseClient(options: {
     },
     rpc: (fnName: string) => {
       options.capturedCalls?.rpcNames.push(fnName);
+      if (fnName === 'request_account_deletion') {
+        return Promise.resolve({
+          data: null,
+          error: options.deleteRpcError ? { message: options.deleteRpcError } : null,
+        });
+      }
       return {
         single: async <T>() => {
           if (fnName === 'confirm_email_verification') {
@@ -265,6 +285,35 @@ test('auth operations strictly return pending_configuration in production withou
       process.env.EXPO_PUBLIC_APP_ENV = prevAppEnv;
     }
   }
+});
+
+test('deleteMyAccountWithClient warns when local sign-out fails after server deletion', async () => {
+  const capturedCalls = { rpcNames: [] as string[] };
+  const client = makeMockSupabaseClient({
+    signOutError: 'Falha ao limpar sessão',
+    capturedCalls,
+  });
+
+  const result = await deleteMyAccountWithClient(client);
+
+  assert.equal(result.ok, true);
+  assert.equal(result.status, 'success');
+  assert.equal(result.message, ptAO.profile.deleteAccount.signOutWarning);
+  assert.deepEqual(capturedCalls.rpcNames, ['request_account_deletion']);
+});
+
+test('deleteMyAccountWithClient does not sign out when server deletion is rejected', async () => {
+  const clientOptions = {
+    deleteRpcError: 'A conta tem histórico de viagens, veículos ou pagamentos que deve ser preservado; contacte o suporte para revisão.',
+    signOutCalled: false,
+  };
+  const client = makeMockSupabaseClient(clientOptions);
+
+  const result = await deleteMyAccountWithClient(client);
+
+  assert.equal(result.ok, false);
+  assert.equal(result.message, ptAO.profile.deleteAccount.historyBlocked);
+  assert.equal(clientOptions.signOutCalled, false);
 });
 
 test('registerUserWithClient returns a clear SMTP configuration error', async () => {

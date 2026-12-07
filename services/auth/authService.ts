@@ -636,6 +636,12 @@ export async function deleteMyAccount(): Promise<AuthActionResult> {
     };
   }
 
+  return deleteMyAccountWithClient(supabase);
+}
+
+export async function deleteMyAccountWithClient(
+  supabase: SupabaseAuthLike
+): Promise<AuthActionResult> {
   const { error } = await supabase.rpc('request_account_deletion');
   if (error) {
     return {

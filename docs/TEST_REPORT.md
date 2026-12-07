@@ -2,19 +2,20 @@
 
 ## Estado desta ronda
 
-Os resultados abaixo foram executados nesta ronda. Os testes Supabase usaram
-apenas a stack local; nenhuma migration foi aplicada remotamente.
+Os resultados abaixo foram executados após as alterações da fase 021. Os testes
+Supabase usaram apenas a stack local; nenhuma migration foi aplicada
+remotamente.
 
 | Verificação | Estado actual |
 |---|---|
-| TypeScript / `npm run lint` | **PASSOU** — `tsc --noEmit` |
-| Testes da app / `npm test` | **PASSOU** — 37/37 |
-| Export Android / `npm run build:android` | **PASSOU** — bundle Android exportado |
-| Expo Doctor / verificação de dependências | **NÃO EXECUTADO** nesta fase |
-| Aplicação local das migrations 019–020 | **PASSOU** — Supabase CLI 3.5.0 |
-| pgTAP / Supabase local | **PASSOU** — 16 ficheiros, 80 testes, reexecutado após actualização do lockfile |
-| `npm audit --omit=dev` | **FALHOU** — 3 vulnerabilidades moderadas transitivas em `minimatch` via Expo; correcção forçada propõe downgrade incompatível para Expo 52 |
-| Teste real de concorrência | **NÃO EXECUTADO** nesta fase |
+| TypeScript / `npm run lint` | **FALHOU** — `tsc --noEmit` foi terminado com SIGTERM, sem diagnóstico TypeScript; a invocação directa também foi terminada |
+| Testes da app / `npm test` | **PASSOU** — 38/38 |
+| Export Android / `npm run build:android` | **FALHOU** — o comando terminou sem erro, mas não produziu ficheiros em `dist/android`; o log detalhado pára no início da compilação Hermes |
+| Expo Doctor / verificação de dependências | **NÃO EXECUTADO** |
+| Aplicação local da migration 021 | **PASSOU** — versão 021 consta no histórico local; a função Auth alterada foi sincronizada apenas na base local com `CREATE OR REPLACE FUNCTION` |
+| pgTAP / Supabase local | **PASSOU** — 17 ficheiros, 110 testes |
+| `npm audit --omit=dev` | **FALHOU** — 3 ocorrências moderadas de duas advisories de `minimatch` transitivas via Expo; a correcção forçada propõe downgrade incompatível para Expo 52 |
+| Teste real de concorrência | **NÃO EXECUTADO** |
 | Deep links e fluxo manual Android/Expo Go | **NÃO EXECUTADO** |
 
 Comandos executados:
@@ -22,19 +23,22 @@ Comandos executados:
 - `npm run lint`
 - `npm test`
 - `npm run build:android`
+- `EXPO_DEBUG=1 npm run build:android`
 - `npm audit --omit=dev`
-- `npx --yes supabase@latest migration up --local`
 - `npx --yes supabase@latest test db`
+- `docker exec ... psql ...` para confirmar o histórico local e sincronizar a função alterada
 
-O Supabase local arrancou e aplicou migrations 001–018; migrations 019–020
-foram depois aplicadas com destino explicitamente local. A suite pgTAP passou
-após adaptar fixtures antigos ao contrato versionado de tarifas e ao campo
-obrigatório `departure_at`, e voltou a passar após a actualização de
-dependências. O audit identificou duas advisories moderadas de `minimatch`
-transitivo (três ocorrências no grafo); `npm audit fix` sem `--force` removeu
-os achados críticos anteriores. A correcção restante proposta pelo npm rebaixa
-Expo para 52.0.49, pelo que não foi aplicada. Nenhuma configuração remota foi
-alterada.
+A migration 021 já constava como aplicada na stack local antes da última
+alteração à função `sync_profile_auth_identity`; para testar a fonte final sem
+resetar a base ou mexer no histórico de migrations, foi executado nela apenas
+um `CREATE OR REPLACE FUNCTION`. A suite pgTAP passou depois dessa sincronização.
+O export Android não foi considerado bem-sucedido: apesar do código de saída
+zero, `dist/android` ficou vazio e o log terminou no arranque do compilador
+Hermes. O `tsc` foi terminado pelo ambiente sem produzir diagnóstico, portanto
+não há evidência suficiente para afirmar que a verificação de tipos passou.
+O audit identificou duas advisories moderadas de `minimatch` transitivo (três
+ocorrências no grafo); a correcção forçada rebaixa Expo para 52.0.49 e não foi
+aplicada. Nenhuma configuração remota foi alterada.
 
 ## Resultados históricos (não reexecutados)
 

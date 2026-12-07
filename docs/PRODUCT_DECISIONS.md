@@ -119,6 +119,20 @@ configurável: `passenger_trip_occupancy_minutes = 120`; os testes e o código
 devem usar o valor de `app_settings`, nunca embutir 120 no cliente ou nas RPCs.
 Este valor deve ser confirmado pelo responsável antes de operação real.
 
+## D7 — Eliminação de contas com histórico
+
+**Proposta — aguarda confirmação do responsável**
+
+- Uma conta com veículos, viagens, paragens, pedidos, reservas, pagamentos,
+  cancelamentos ou incidentes associados não é eliminada automaticamente.
+- O pedido é bloqueado e encaminhado para revisão do suporte; os registos e o
+  histórico financeiro são preservados.
+- Uma conta sem esses registos pode remover a identidade Auth e o perfil,
+  mantendo um evento de auditoria sem `actor_id` activo.
+- Não há anonimização, pseudonimização nem eliminação selectiva do histórico
+  nesta fase. A forma e os prazos de retenção carecem de decisão e validação
+  jurídica.
+
 ## Fora de âmbito — pendente
 
 Os seguintes assuntos ficam **pendentes** e não serão apresentados como
